@@ -96,6 +96,8 @@ internal static class PlanHash
             yield return Head("key", Delimited.Join(',', pass.Key));
             yield return Head("block", Delimited.Join(',', pass.Block));
             yield return Head("conserve", Delimited.Join(',', pass.Conserve));
+            foreach (var tolerance in pass.ConserveTolerance.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+                yield return Line("conserveTolerance", tolerance.Key, Money(tolerance.Value));
             yield return Head("bucket", Delimited.Join(',', pass.BucketFields));
         }
 

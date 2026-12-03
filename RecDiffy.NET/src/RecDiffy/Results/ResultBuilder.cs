@@ -118,9 +118,18 @@ internal static class ResultBuilder
         var matchedOn = ByConstruction.Fields(path, group.PassId);
         var combining = group.Left.Count > 1 || group.Right.Count > 1;
         var declared = Combining.Of(plan, path, group.PassId);
-        DiffStep[] steps = [.. plan.Steps.Select(step => matchedOn.Contains(step.Field.Name) ? step with { ByConstruction = true } : combining && declared.Declares(step.Field.Name) is false ? step with { NotCombined = true } : step)];
+        var conserveTolerance = path.Passes.Where(pass => string.Equals(pass.Id, group.PassId, StringComparison.Ordinal)).Select(ConserveTolerances.Declared).FirstOrDefault();
+        DiffStep[] steps = [.. plan.Steps.Select(step => matchedOn.Contains(step.Field.Name) ? step with { ByConstruction = true } : combining && declared.Declares(step.Field.Name) is false ? step with { NotCombined = true } : ConservedWithin(step, conserveTolerance))];
         return plan.ForEntry(steps, MemberReadings.Of(group.Left, left, plan), MemberReadings.Of(group.Right, right, plan));
     }
+
+    // A group the pass committed within a declared tolerance is not equal by construction in that field. The entry compares the
+    // field under that tolerance, so a sum that differs by no more than it is WithinTolerance, with the distance measured, and
+    // the diff names the tolerance as the conserve tolerance. A field with no declared tolerance is compared as it was.
+    private static DiffStep ConservedWithin(DiffStep step, IReadOnlyDictionary<string, decimal>? tolerances) =>
+        tolerances is not null && tolerances.TryGetValue(step.Field.Name, out var absolute)
+            ? step with { Tolerance = new ToleranceDeclaration("Absolute", absolute, null, null, null), ConserveTolerance = true }
+            : step;
 
     // The trail key a person reads is the value form of the pass's key fields (#338, R2), never the encoded key.
     // A committed group keys on its target row's RowKey, which is already the value form.

@@ -317,6 +317,14 @@ public static class ProfileWriter
             writer.WriteString("many", many);
         if (pass.MaxGroupSize is { } size)
             writer.WriteNumber("maxGroupSize", size);
+        if (pass.ConserveTolerance is { } tolerances)
+        {
+            writer.WriteStartObject("conserveTolerance");
+            foreach (var (field, tolerance) in tolerances.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+                writer.WriteNumber(field, tolerance);
+            writer.WriteEndObject();
+        }
+
         writer.WriteEndObject();
     }
 

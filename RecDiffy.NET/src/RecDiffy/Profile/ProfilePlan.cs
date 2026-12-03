@@ -93,7 +93,11 @@ public sealed record PassPlan(
     IReadOnlyList<string> Conserve,
     Side? Many,
     IReadOnlyList<string> BucketFields,
-    int MaxGroupSize);
+    int MaxGroupSize)
+{
+    /// <summary>Format version 2: for each conserved field that declares one, the absolute tolerance within which a group's sum still conserves the value on the one side. A field that is absent conserves exactly, and so does one that declares 0, so neither is listed.</summary>
+    public IReadOnlyDictionary<string, decimal> ConserveTolerance { get; init; } = System.Collections.Immutable.ImmutableDictionary<string, decimal>.Empty;
+}
 
 /// <summary>A field a path compares. The engine compares every field whose role is Key or Economic.</summary>
 /// <param name="Field">The declared field.</param>

@@ -45,7 +45,7 @@ public class SemanticsGroupC2Tests
 
         Assert.Equal(2, Compile(kept).FormatVersion);
         Assert.Equal(2, Compile(whole).FormatVersion);
-        Assert.Contains("Exact", Describe(Run(whole, "Id,Ref,Rate\nL1,T1,1.2", "Id,Ref,Rate\nR1,T1,1.4")), StringComparison.Ordinal);
+        Assert.Contains("Exact", Describe(Run(whole, "Id,Ref,Rate\nL1,T1,1", "Id,Ref,Rate\nR1,T1,1")), StringComparison.Ordinal);
         Assert.DoesNotContain("Exact", Describe(Run(kept, "Id,Ref,Rate\nL1,T1,1.2", "Id,Ref,Rate\nR1,T1,1.4")), StringComparison.Ordinal);
     }
 

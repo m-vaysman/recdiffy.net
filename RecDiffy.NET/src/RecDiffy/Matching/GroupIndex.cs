@@ -24,6 +24,9 @@ internal sealed record GroupIndex(
 {
     public override ImmutableHashSet<int> WorkspaceFree => Workspace.Free;
 
+    // Format version 2: the tolerance of each conserved field, in the order of Conserve. Null searches for exact sums, as ever.
+    public decimal[]? Tolerances { get; init; }
+
     public override IReadOnlyList<MatchProposal> ReadyProposals =>
         [.. ReadyOrder.SelectMany(key => Ready[key].Select(ready => ready.Proposal))];
 
@@ -38,7 +41,8 @@ internal sealed record GroupIndex(
         Side many,
         int maxGroup,
         MatchWorkspace workspace,
-        MatchCounters counters)
+        MatchCounters counters,
+        decimal[]? tolerances = null)
     {
         var placed = Placed(workspace, block);
         var blocks = placed.GroupBy(row => row.Key, MatchKey.OrdinalEquality)
@@ -56,7 +60,10 @@ internal sealed record GroupIndex(
             ImmutableDictionary.Create<MatchKey, ImmutableArray<Decision>>(MatchKey.OrdinalEquality),
             ImmutableDictionary.Create<string, ImmutableList<ReadyProposal>>(StringComparer.Ordinal),
             ImmutableDictionary.Create<MatchKey, ImmutableArray<string>>(MatchKey.OrdinalEquality),
-            ImmutableSortedSet.Create<string>(StringComparer.Ordinal));
+            ImmutableSortedSet.Create<string>(StringComparer.Ordinal))
+        {
+            Tolerances = tolerances,
+        };
         return EvaluateAll(seeded, seeded.Blocks.Keys.Order(MatchKey.Ordinal), counters.Built(), false);
     }
 
@@ -209,7 +216,9 @@ internal sealed record GroupIndex(
         Conserved(Workspace.Items[target].Row.Context) is not { } values
             ? (new TargetSearch(SearchState.None, []), counters)
             : (
-                SubsetSearch.Search(Classes(target, component), values, MaxGroup, Workspace.Limits.MaxNodesPerTarget, Workspace.Cancellation),
+                Tolerances is { } tolerances
+                    ? TolerantSubsetSearch.Search(Classes(target, component), values, tolerances, MaxGroup, Workspace.Limits.MaxNodesPerTarget, Workspace.Cancellation)
+                    : SubsetSearch.Search(Classes(target, component), values, MaxGroup, Workspace.Limits.MaxNodesPerTarget, Workspace.Cancellation),
                 counters.SawSearch(dirty));
 
     // Rows share a class when invariant formatting matches, scale included. 1.0 and 1.00 are different classes.

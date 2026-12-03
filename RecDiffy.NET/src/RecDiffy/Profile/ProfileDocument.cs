@@ -41,7 +41,11 @@ public sealed record PassDeclaration(
     IReadOnlyList<string> Block,
     IReadOnlyList<string> Conserve,
     string? Many,
-    int? MaxGroupSize);
+    int? MaxGroupSize)
+{
+    /// <summary>Format version 2 only: the absolute tolerance, per conserved field, within which a group's sum still conserves. Null when the profile declares none. A field that is absent, or 0, conserves exactly.</summary>
+    public IReadOnlyDictionary<string, decimal>? ConserveTolerance { get; init; }
+}
 
 public sealed record ToleranceDeclaration(string Kind, decimal? Absolute, decimal? Relative, string? Attributed, WhenClause? When, int? Days = null);
 

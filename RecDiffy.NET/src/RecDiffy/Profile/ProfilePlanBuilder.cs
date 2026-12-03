@@ -101,6 +101,9 @@ internal static class ProfilePlanBuilder
             isGroup ? [.. pass.Conserve] : [],
             isGroup ? (pass.Many is "right" ? Side.Right : Side.Left) : null,
             isGroup ? [.. pass.Block] : [.. key],
-            pass.Pass is "match.sharedRef" ? limits.MaxGroupSize : pass.MaxGroupSize ?? limits.MaxGroupSize);
+            pass.Pass is "match.sharedRef" ? limits.MaxGroupSize : pass.MaxGroupSize ?? limits.MaxGroupSize)
+        {
+            ConserveTolerance = ConserveTolerances.Declared(pass).ToImmutableDictionary(StringComparer.Ordinal),
+        };
     }
 }
