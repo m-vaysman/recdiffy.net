@@ -1,6 +1,11 @@
 # Public API baseline of RecDiffy: one line for every public or protected type and member, sorted ordinally.
 # PublicApiBaselineTests compares the built assembly with this file on net8.0 and net10.0, and fails on any difference.
 # To accept an intended change, copy the .actual.txt file the failing test names over this file and commit it.
+RecDiffy.AggregatorKind :: enum value DifferenceByRole = 3
+RecDiffy.AggregatorKind :: enum value FromRole = 2
+RecDiffy.AggregatorKind :: enum value Same = 0
+RecDiffy.AggregatorKind :: enum value Sum = 1
+RecDiffy.AggregatorKind :: type public enum : int
 RecDiffy.CanonicalCell :: constructor public (RecDiffy.FieldType Type, bool IsNull, decimal Number, System.DateOnly Date, int Interned, string? Text)
 RecDiffy.CanonicalCell :: method public bool Equals(RecDiffy.CanonicalCell other)
 RecDiffy.CanonicalCell :: method public override bool Equals(object obj)
@@ -11,9 +16,11 @@ RecDiffy.CanonicalCell :: method public static RecDiffy.CanonicalCell FromDecima
 RecDiffy.CanonicalCell :: method public static RecDiffy.CanonicalCell FromInterned(RecDiffy.FieldType type, int id)
 RecDiffy.CanonicalCell :: method public static RecDiffy.CanonicalCell FromText(string? text)
 RecDiffy.CanonicalCell :: method public static RecDiffy.CanonicalCell Null(RecDiffy.FieldType type)
+RecDiffy.CanonicalCell :: method public static RecDiffy.CanonicalCell Null(RecDiffy.FieldType type, RecDiffy.EmptyReason reason)
 RecDiffy.CanonicalCell :: method public static bool op_Equality(RecDiffy.CanonicalCell left, RecDiffy.CanonicalCell right)
 RecDiffy.CanonicalCell :: method public static bool op_Inequality(RecDiffy.CanonicalCell left, RecDiffy.CanonicalCell right)
 RecDiffy.CanonicalCell :: method public void Deconstruct(out RecDiffy.FieldType Type, out bool IsNull, out decimal Number, out System.DateOnly Date, out int Interned, out string? Text)
+RecDiffy.CanonicalCell :: property public RecDiffy.EmptyReason Reason { get; init; }
 RecDiffy.CanonicalCell :: property public RecDiffy.FieldType Type { get; init; }
 RecDiffy.CanonicalCell :: property public System.DateOnly Date { get; init; }
 RecDiffy.CanonicalCell :: property public bool IsNull { get; init; }
@@ -21,8 +28,24 @@ RecDiffy.CanonicalCell :: property public decimal Number { get; init; }
 RecDiffy.CanonicalCell :: property public int Interned { get; init; }
 RecDiffy.CanonicalCell :: property public string? Text { get; init; }
 RecDiffy.CanonicalCell :: type public readonly struct implements System.IEquatable<RecDiffy.CanonicalCell>
+RecDiffy.ComparedFieldPlan :: constructor public (RecDiffy.FieldDeclaration Field, RecDiffy.ToleranceDeclaration Tolerance, RecDiffy.WhenClause? ApplicableWhen, string? Attribution)
+RecDiffy.ComparedFieldPlan :: method public RecDiffy.ComparedFieldPlan <Clone>$()
+RecDiffy.ComparedFieldPlan :: method public bool Equals(RecDiffy.ComparedFieldPlan? other)
+RecDiffy.ComparedFieldPlan :: method public override bool Equals(object? obj)
+RecDiffy.ComparedFieldPlan :: method public override int GetHashCode()
+RecDiffy.ComparedFieldPlan :: method public override string ToString()
+RecDiffy.ComparedFieldPlan :: method public static bool op_Equality(RecDiffy.ComparedFieldPlan? left, RecDiffy.ComparedFieldPlan? right)
+RecDiffy.ComparedFieldPlan :: method public static bool op_Inequality(RecDiffy.ComparedFieldPlan? left, RecDiffy.ComparedFieldPlan? right)
+RecDiffy.ComparedFieldPlan :: method public void Deconstruct(out RecDiffy.FieldDeclaration Field, out RecDiffy.ToleranceDeclaration Tolerance, out RecDiffy.WhenClause? ApplicableWhen, out string? Attribution)
+RecDiffy.ComparedFieldPlan :: property public RecDiffy.FieldDeclaration Field { get; init; }
+RecDiffy.ComparedFieldPlan :: property public RecDiffy.ToleranceDeclaration Tolerance { get; init; }
+RecDiffy.ComparedFieldPlan :: property public RecDiffy.WhenClause? ApplicableWhen { get; init; }
+RecDiffy.ComparedFieldPlan :: property public string? Attribution { get; init; }
+RecDiffy.ComparedFieldPlan :: type public sealed class implements System.IEquatable<RecDiffy.ComparedFieldPlan>
 RecDiffy.CompiledProfile :: property public RecDiffy.ProfileDocument Document { get; }
+RecDiffy.CompiledProfile :: property public RecDiffy.ProfilePlan Plan { get; }
 RecDiffy.CompiledProfile :: property public System.Collections.Generic.IReadOnlyDictionary<string, RecDiffy.Results.SideReading> Reading { get; }
+RecDiffy.CompiledProfile :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.ProfileDiagnostic> Diagnostics { get; }
 RecDiffy.CompiledProfile :: property public int FormatVersion { get; }
 RecDiffy.CompiledProfile :: property public string Hash { get; }
 RecDiffy.CompiledProfile :: property public string ProfileId { get; }
@@ -32,6 +55,48 @@ RecDiffy.Condition :: method public static RecDiffy.WhenClause Equal(string fiel
 RecDiffy.Condition :: method public static RecDiffy.WhenClause In(string field, params string[] values)
 RecDiffy.Condition :: method public static RecDiffy.WhenClause NotEqual(string field, string value)
 RecDiffy.Condition :: type public static class
+RecDiffy.ConsolidationAggregator :: constructor public (string Field, RecDiffy.AggregatorKind Kind, string? Role, string? OtherRole)
+RecDiffy.ConsolidationAggregator :: method public RecDiffy.ConsolidationAggregator <Clone>$()
+RecDiffy.ConsolidationAggregator :: method public bool Equals(RecDiffy.ConsolidationAggregator? other)
+RecDiffy.ConsolidationAggregator :: method public override bool Equals(object? obj)
+RecDiffy.ConsolidationAggregator :: method public override int GetHashCode()
+RecDiffy.ConsolidationAggregator :: method public override string ToString()
+RecDiffy.ConsolidationAggregator :: method public static bool op_Equality(RecDiffy.ConsolidationAggregator? left, RecDiffy.ConsolidationAggregator? right)
+RecDiffy.ConsolidationAggregator :: method public static bool op_Inequality(RecDiffy.ConsolidationAggregator? left, RecDiffy.ConsolidationAggregator? right)
+RecDiffy.ConsolidationAggregator :: method public void Deconstruct(out string Field, out RecDiffy.AggregatorKind Kind, out string? Role, out string? OtherRole)
+RecDiffy.ConsolidationAggregator :: property public RecDiffy.AggregatorKind Kind { get; init; }
+RecDiffy.ConsolidationAggregator :: property public string Field { get; init; }
+RecDiffy.ConsolidationAggregator :: property public string? OtherRole { get; init; }
+RecDiffy.ConsolidationAggregator :: property public string? Role { get; init; }
+RecDiffy.ConsolidationAggregator :: type public sealed class implements System.IEquatable<RecDiffy.ConsolidationAggregator>
+RecDiffy.ConsolidationLifecycle :: constructor public (string ActionField, string TargetField, string ScopeField, string CorrTarget)
+RecDiffy.ConsolidationLifecycle :: method public RecDiffy.ConsolidationLifecycle <Clone>$()
+RecDiffy.ConsolidationLifecycle :: method public bool Equals(RecDiffy.ConsolidationLifecycle? other)
+RecDiffy.ConsolidationLifecycle :: method public override bool Equals(object? obj)
+RecDiffy.ConsolidationLifecycle :: method public override int GetHashCode()
+RecDiffy.ConsolidationLifecycle :: method public override string ToString()
+RecDiffy.ConsolidationLifecycle :: method public static bool op_Equality(RecDiffy.ConsolidationLifecycle? left, RecDiffy.ConsolidationLifecycle? right)
+RecDiffy.ConsolidationLifecycle :: method public static bool op_Inequality(RecDiffy.ConsolidationLifecycle? left, RecDiffy.ConsolidationLifecycle? right)
+RecDiffy.ConsolidationLifecycle :: method public void Deconstruct(out string ActionField, out string TargetField, out string ScopeField, out string CorrTarget)
+RecDiffy.ConsolidationLifecycle :: property public string ActionField { get; init; }
+RecDiffy.ConsolidationLifecycle :: property public string CorrTarget { get; init; }
+RecDiffy.ConsolidationLifecycle :: property public string ScopeField { get; init; }
+RecDiffy.ConsolidationLifecycle :: property public string TargetField { get; init; }
+RecDiffy.ConsolidationLifecycle :: type public sealed class implements System.IEquatable<RecDiffy.ConsolidationLifecycle>
+RecDiffy.ConsolidationPackage :: constructor public (string LinkField, string RoleField, System.Collections.Generic.IReadOnlyList<string> RequiredRoles, System.Collections.Generic.IReadOnlyList<RecDiffy.ConsolidationAggregator> Aggregators)
+RecDiffy.ConsolidationPackage :: method public RecDiffy.ConsolidationPackage <Clone>$()
+RecDiffy.ConsolidationPackage :: method public bool Equals(RecDiffy.ConsolidationPackage? other)
+RecDiffy.ConsolidationPackage :: method public override bool Equals(object? obj)
+RecDiffy.ConsolidationPackage :: method public override int GetHashCode()
+RecDiffy.ConsolidationPackage :: method public override string ToString()
+RecDiffy.ConsolidationPackage :: method public static bool op_Equality(RecDiffy.ConsolidationPackage? left, RecDiffy.ConsolidationPackage? right)
+RecDiffy.ConsolidationPackage :: method public static bool op_Inequality(RecDiffy.ConsolidationPackage? left, RecDiffy.ConsolidationPackage? right)
+RecDiffy.ConsolidationPackage :: method public void Deconstruct(out string LinkField, out string RoleField, out System.Collections.Generic.IReadOnlyList<string> RequiredRoles, out System.Collections.Generic.IReadOnlyList<RecDiffy.ConsolidationAggregator> Aggregators)
+RecDiffy.ConsolidationPackage :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.ConsolidationAggregator> Aggregators { get; init; }
+RecDiffy.ConsolidationPackage :: property public System.Collections.Generic.IReadOnlyList<string> RequiredRoles { get; init; }
+RecDiffy.ConsolidationPackage :: property public string LinkField { get; init; }
+RecDiffy.ConsolidationPackage :: property public string RoleField { get; init; }
+RecDiffy.ConsolidationPackage :: type public sealed class implements System.IEquatable<RecDiffy.ConsolidationPackage>
 RecDiffy.Diagnostic :: constructor public (string Code, RecDiffy.DiagnosticSeverity Severity, string RuleId, string? Field, string? RawText)
 RecDiffy.Diagnostic :: method public RecDiffy.Diagnostic <Clone>$()
 RecDiffy.Diagnostic :: method public bool Equals(RecDiffy.Diagnostic? other)
@@ -62,6 +127,16 @@ RecDiffy.DiffDeclaration :: method public static bool op_Inequality(RecDiffy.Dif
 RecDiffy.DiffDeclaration :: method public void Deconstruct(out System.Collections.Generic.IReadOnlyDictionary<string, RecDiffy.FieldDiffDeclaration> Fields)
 RecDiffy.DiffDeclaration :: property public System.Collections.Generic.IReadOnlyDictionary<string, RecDiffy.FieldDiffDeclaration> Fields { get; init; }
 RecDiffy.DiffDeclaration :: type public sealed class implements System.IEquatable<RecDiffy.DiffDeclaration>
+RecDiffy.EmptyReason :: enum value BlankInSource = 1
+RecDiffy.EmptyReason :: enum value ColumnAbsent = 8
+RecDiffy.EmptyReason :: enum value ErasedByRule = 3
+RecDiffy.EmptyReason :: enum value IncompleteSum = 6
+RecDiffy.EmptyReason :: enum value MembersDisagree = 5
+RecDiffy.EmptyReason :: enum value NeverWritten = 2
+RecDiffy.EmptyReason :: enum value NotEmpty = 0
+RecDiffy.EmptyReason :: enum value Overflow = 7
+RecDiffy.EmptyReason :: enum value Unreadable = 4
+RecDiffy.EmptyReason :: type public enum : byte
 RecDiffy.FieldDeclaration :: constructor public (string Name, RecDiffy.FieldType Type, RecDiffy.FieldRole Role, int Scale)
 RecDiffy.FieldDeclaration :: method public RecDiffy.FieldDeclaration <Clone>$()
 RecDiffy.FieldDeclaration :: method public bool Equals(RecDiffy.FieldDeclaration? other)
@@ -122,6 +197,7 @@ RecDiffy.IReconciliationResult :: method public RecDiffy.Results.ISideBySideView
 RecDiffy.IReconciliationResult :: method public System.Collections.Generic.IReadOnlyList<RecDiffy.TraceStep> Trace(RecDiffy.SourceRef row)
 RecDiffy.IReconciliationResult :: method public string Format(in RecDiffy.Results.CanonicalValue value)
 RecDiffy.IReconciliationResult :: method public string? Raw(RecDiffy.SourceRef row, string column)
+RecDiffy.IReconciliationResult :: property public RecDiffy.Results.RunCounts Counts { get; }
 RecDiffy.IReconciliationResult :: property public RecDiffy.Results.RunInfo Run { get; }
 RecDiffy.IReconciliationResult :: property public RecDiffy.Results.RunSummary Summary { get; }
 RecDiffy.IReconciliationResult :: property public System.Collections.Immutable.ImmutableArray<RecDiffy.Results.ResultEntry> Entries { get; }
@@ -142,6 +218,20 @@ RecDiffy.InputError :: type public sealed class implements System.IEquatable<Rec
 RecDiffy.InvariantFormatting :: method public static string ToInvariant<T>(this T value) where T : System.IFormattable
 RecDiffy.InvariantFormatting :: method public static string ToInvariant<T>(this T value, string? format) where T : System.IFormattable
 RecDiffy.InvariantFormatting :: type public static class
+RecDiffy.KnownNames :: constructor public (bool IsKnown, System.Collections.Generic.IReadOnlyList<string> Names)
+RecDiffy.KnownNames :: method public RecDiffy.KnownNames <Clone>$()
+RecDiffy.KnownNames :: method public bool Equals(RecDiffy.KnownNames? other)
+RecDiffy.KnownNames :: method public override bool Equals(object? obj)
+RecDiffy.KnownNames :: method public override int GetHashCode()
+RecDiffy.KnownNames :: method public override string ToString()
+RecDiffy.KnownNames :: method public static RecDiffy.KnownNames Of(System.Collections.Generic.IEnumerable<string> names)
+RecDiffy.KnownNames :: method public static bool op_Equality(RecDiffy.KnownNames? left, RecDiffy.KnownNames? right)
+RecDiffy.KnownNames :: method public static bool op_Inequality(RecDiffy.KnownNames? left, RecDiffy.KnownNames? right)
+RecDiffy.KnownNames :: method public void Deconstruct(out bool IsKnown, out System.Collections.Generic.IReadOnlyList<string> Names)
+RecDiffy.KnownNames :: property public System.Collections.Generic.IReadOnlyList<string> Names { get; init; }
+RecDiffy.KnownNames :: property public bool IsKnown { get; init; }
+RecDiffy.KnownNames :: property public static RecDiffy.KnownNames Unknown { get; }
+RecDiffy.KnownNames :: type public sealed class implements System.IEquatable<RecDiffy.KnownNames>
 RecDiffy.MidpointMode :: enum value AwayFromZero = 1
 RecDiffy.MidpointMode :: enum value ToEven = 0
 RecDiffy.MidpointMode :: type public enum : int
@@ -209,6 +299,24 @@ RecDiffy.PassDeclaration :: property public string Id { get; init; }
 RecDiffy.PassDeclaration :: property public string Pass { get; init; }
 RecDiffy.PassDeclaration :: property public string? Many { get; init; }
 RecDiffy.PassDeclaration :: type public sealed class implements System.IEquatable<RecDiffy.PassDeclaration>
+RecDiffy.PassPlan :: constructor public (string Id, string Pass, System.Collections.Generic.IReadOnlyList<string> Key, System.Collections.Generic.IReadOnlyList<string> Block, System.Collections.Generic.IReadOnlyList<string> Conserve, RecDiffy.Side? Many, System.Collections.Generic.IReadOnlyList<string> BucketFields, int MaxGroupSize)
+RecDiffy.PassPlan :: method public RecDiffy.PassPlan <Clone>$()
+RecDiffy.PassPlan :: method public bool Equals(RecDiffy.PassPlan? other)
+RecDiffy.PassPlan :: method public override bool Equals(object? obj)
+RecDiffy.PassPlan :: method public override int GetHashCode()
+RecDiffy.PassPlan :: method public override string ToString()
+RecDiffy.PassPlan :: method public static bool op_Equality(RecDiffy.PassPlan? left, RecDiffy.PassPlan? right)
+RecDiffy.PassPlan :: method public static bool op_Inequality(RecDiffy.PassPlan? left, RecDiffy.PassPlan? right)
+RecDiffy.PassPlan :: method public void Deconstruct(out string Id, out string Pass, out System.Collections.Generic.IReadOnlyList<string> Key, out System.Collections.Generic.IReadOnlyList<string> Block, out System.Collections.Generic.IReadOnlyList<string> Conserve, out RecDiffy.Side? Many, out System.Collections.Generic.IReadOnlyList<string> BucketFields, out int MaxGroupSize)
+RecDiffy.PassPlan :: property public RecDiffy.Side? Many { get; init; }
+RecDiffy.PassPlan :: property public System.Collections.Generic.IReadOnlyList<string> Block { get; init; }
+RecDiffy.PassPlan :: property public System.Collections.Generic.IReadOnlyList<string> BucketFields { get; init; }
+RecDiffy.PassPlan :: property public System.Collections.Generic.IReadOnlyList<string> Conserve { get; init; }
+RecDiffy.PassPlan :: property public System.Collections.Generic.IReadOnlyList<string> Key { get; init; }
+RecDiffy.PassPlan :: property public int MaxGroupSize { get; init; }
+RecDiffy.PassPlan :: property public string Id { get; init; }
+RecDiffy.PassPlan :: property public string Pass { get; init; }
+RecDiffy.PassPlan :: type public sealed class implements System.IEquatable<RecDiffy.PassPlan>
 RecDiffy.PathBuilder :: method public RecDiffy.PathBuilder ApplicableWhen(string field, RecDiffy.WhenClause when)
 RecDiffy.PathBuilder :: method public RecDiffy.PathBuilder AttributedTolerance(string field, string formula, RecDiffy.WhenClause? when = null, RecDiffy.WhenClause? applicableWhen = null)
 RecDiffy.PathBuilder :: method public RecDiffy.PathBuilder Attribution(string field, string formula)
@@ -236,6 +344,20 @@ RecDiffy.PathDeclaration :: property public RecDiffy.RouteDeclaration Route { ge
 RecDiffy.PathDeclaration :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.PassDeclaration> Passes { get; init; }
 RecDiffy.PathDeclaration :: property public string Id { get; init; }
 RecDiffy.PathDeclaration :: type public sealed class implements System.IEquatable<RecDiffy.PathDeclaration>
+RecDiffy.PathPlan :: constructor public (string Id, RecDiffy.RouteDeclaration Route, System.Collections.Generic.IReadOnlyList<RecDiffy.PassPlan> Passes, System.Collections.Generic.IReadOnlyList<RecDiffy.ComparedFieldPlan> Compared)
+RecDiffy.PathPlan :: method public RecDiffy.PathPlan <Clone>$()
+RecDiffy.PathPlan :: method public bool Equals(RecDiffy.PathPlan? other)
+RecDiffy.PathPlan :: method public override bool Equals(object? obj)
+RecDiffy.PathPlan :: method public override int GetHashCode()
+RecDiffy.PathPlan :: method public override string ToString()
+RecDiffy.PathPlan :: method public static bool op_Equality(RecDiffy.PathPlan? left, RecDiffy.PathPlan? right)
+RecDiffy.PathPlan :: method public static bool op_Inequality(RecDiffy.PathPlan? left, RecDiffy.PathPlan? right)
+RecDiffy.PathPlan :: method public void Deconstruct(out string Id, out RecDiffy.RouteDeclaration Route, out System.Collections.Generic.IReadOnlyList<RecDiffy.PassPlan> Passes, out System.Collections.Generic.IReadOnlyList<RecDiffy.ComparedFieldPlan> Compared)
+RecDiffy.PathPlan :: property public RecDiffy.RouteDeclaration Route { get; init; }
+RecDiffy.PathPlan :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.ComparedFieldPlan> Compared { get; init; }
+RecDiffy.PathPlan :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.PassPlan> Passes { get; init; }
+RecDiffy.PathPlan :: property public string Id { get; init; }
+RecDiffy.PathPlan :: type public sealed class implements System.IEquatable<RecDiffy.PathPlan>
 RecDiffy.ProfileBuildResult :: constructor public (RecDiffy.ProfileDocument? Document, System.Collections.Generic.IReadOnlyList<RecDiffy.ProfileProblem> Problems)
 RecDiffy.ProfileBuildResult :: method public RecDiffy.ProfileBuildResult <Clone>$()
 RecDiffy.ProfileBuildResult :: method public bool Equals(RecDiffy.ProfileBuildResult? other)
@@ -282,6 +404,28 @@ RecDiffy.ProfileCheck :: type public static class
 RecDiffy.ProfileCompileException :: constructor public (System.Collections.Generic.IReadOnlyList<RecDiffy.ProfileError> errors)
 RecDiffy.ProfileCompileException :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.ProfileError> Errors { get; }
 RecDiffy.ProfileCompileException :: type public sealed class extends System.Exception
+RecDiffy.ProfileDiagnostic :: constructor public (string Code, string Path, string Message)
+RecDiffy.ProfileDiagnostic :: method public RecDiffy.ProfileDiagnostic <Clone>$()
+RecDiffy.ProfileDiagnostic :: method public bool Equals(RecDiffy.ProfileDiagnostic? other)
+RecDiffy.ProfileDiagnostic :: method public override bool Equals(object? obj)
+RecDiffy.ProfileDiagnostic :: method public override int GetHashCode()
+RecDiffy.ProfileDiagnostic :: method public override string ToString()
+RecDiffy.ProfileDiagnostic :: method public static bool op_Equality(RecDiffy.ProfileDiagnostic? left, RecDiffy.ProfileDiagnostic? right)
+RecDiffy.ProfileDiagnostic :: method public static bool op_Inequality(RecDiffy.ProfileDiagnostic? left, RecDiffy.ProfileDiagnostic? right)
+RecDiffy.ProfileDiagnostic :: method public void Deconstruct(out string Code, out string Path, out string Message)
+RecDiffy.ProfileDiagnostic :: property public string Code { get; init; }
+RecDiffy.ProfileDiagnostic :: property public string Message { get; init; }
+RecDiffy.ProfileDiagnostic :: property public string Path { get; init; }
+RecDiffy.ProfileDiagnostic :: type public sealed class implements System.IEquatable<RecDiffy.ProfileDiagnostic>
+RecDiffy.ProfileDiagnosticCodes :: field public const string LenientEnum = "LenientEnum"
+RecDiffy.ProfileDiagnosticCodes :: field public const string NullValue = "NullValue"
+RecDiffy.ProfileDiagnosticCodes :: field public const string RepeatedMember = "RepeatedMember"
+RecDiffy.ProfileDiagnosticCodes :: field public const string ShadowedMember = "ShadowedMember"
+RecDiffy.ProfileDiagnosticCodes :: field public const string UnknownMember = "UnknownMember"
+RecDiffy.ProfileDiagnosticCodes :: field public const string UnknownPhase = "UnknownPhase"
+RecDiffy.ProfileDiagnosticCodes :: field public const string UnknownSide = "UnknownSide"
+RecDiffy.ProfileDiagnosticCodes :: field public const string WrongType = "WrongType"
+RecDiffy.ProfileDiagnosticCodes :: type public static class
 RecDiffy.ProfileDocument :: constructor [Obsolete("Constructors of types with required members are not supported in this version of your compiler.", true)] public ()
 RecDiffy.ProfileDocument :: method public RecDiffy.ProfileDocument <Clone>$()
 RecDiffy.ProfileDocument :: method public bool Equals(RecDiffy.ProfileDocument? other)
@@ -291,6 +435,7 @@ RecDiffy.ProfileDocument :: method public override string ToString()
 RecDiffy.ProfileDocument :: method public static RecDiffy.ProfileDocument Parse(string json)
 RecDiffy.ProfileDocument :: method public static bool op_Equality(RecDiffy.ProfileDocument? left, RecDiffy.ProfileDocument? right)
 RecDiffy.ProfileDocument :: method public static bool op_Inequality(RecDiffy.ProfileDocument? left, RecDiffy.ProfileDocument? right)
+RecDiffy.ProfileDocument :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.ProfileDiagnostic> Diagnostics { get; init; }
 RecDiffy.ProfileDocument :: property public System.Collections.Immutable.ImmutableDictionary<string, RecDiffy.SourceReading> SourceReadings { get; init; }
 RecDiffy.ProfileDocument :: property public bool? StrictDateFormats { get; init; }
 RecDiffy.ProfileDocument :: property public required RecDiffy.MidpointMode Midpoint { get; init; }
@@ -316,6 +461,22 @@ RecDiffy.ProfileError :: method public void Deconstruct(out string Code, out str
 RecDiffy.ProfileError :: property public string Code { get; init; }
 RecDiffy.ProfileError :: property public string Message { get; init; }
 RecDiffy.ProfileError :: type public sealed class implements System.IEquatable<RecDiffy.ProfileError>
+RecDiffy.ProfilePlan :: constructor public (RecDiffy.SidePlan Left, RecDiffy.SidePlan Right, System.Collections.Generic.IReadOnlyList<RecDiffy.PathPlan> Paths, RecDiffy.MidpointMode Midpoint, RecDiffy.SearchLimits Limits)
+RecDiffy.ProfilePlan :: method public RecDiffy.ProfilePlan <Clone>$()
+RecDiffy.ProfilePlan :: method public RecDiffy.SidePlan For(RecDiffy.Side side)
+RecDiffy.ProfilePlan :: method public bool Equals(RecDiffy.ProfilePlan? other)
+RecDiffy.ProfilePlan :: method public override bool Equals(object? obj)
+RecDiffy.ProfilePlan :: method public override int GetHashCode()
+RecDiffy.ProfilePlan :: method public override string ToString()
+RecDiffy.ProfilePlan :: method public static bool op_Equality(RecDiffy.ProfilePlan? left, RecDiffy.ProfilePlan? right)
+RecDiffy.ProfilePlan :: method public static bool op_Inequality(RecDiffy.ProfilePlan? left, RecDiffy.ProfilePlan? right)
+RecDiffy.ProfilePlan :: method public void Deconstruct(out RecDiffy.SidePlan Left, out RecDiffy.SidePlan Right, out System.Collections.Generic.IReadOnlyList<RecDiffy.PathPlan> Paths, out RecDiffy.MidpointMode Midpoint, out RecDiffy.SearchLimits Limits)
+RecDiffy.ProfilePlan :: property public RecDiffy.MidpointMode Midpoint { get; init; }
+RecDiffy.ProfilePlan :: property public RecDiffy.SearchLimits Limits { get; init; }
+RecDiffy.ProfilePlan :: property public RecDiffy.SidePlan Left { get; init; }
+RecDiffy.ProfilePlan :: property public RecDiffy.SidePlan Right { get; init; }
+RecDiffy.ProfilePlan :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.PathPlan> Paths { get; init; }
+RecDiffy.ProfilePlan :: type public sealed class implements System.IEquatable<RecDiffy.ProfilePlan>
 RecDiffy.ProfileProblem :: constructor public (string Code, string Message, string Location)
 RecDiffy.ProfileProblem :: method public RecDiffy.ProfileProblem <Clone>$()
 RecDiffy.ProfileProblem :: method public bool Equals(RecDiffy.ProfileProblem? other)
@@ -500,6 +661,7 @@ RecDiffy.Results.CanonicalValue :: method public override string ToString()
 RecDiffy.Results.CanonicalValue :: method public static bool op_Equality(RecDiffy.Results.CanonicalValue left, RecDiffy.Results.CanonicalValue right)
 RecDiffy.Results.CanonicalValue :: method public static bool op_Inequality(RecDiffy.Results.CanonicalValue left, RecDiffy.Results.CanonicalValue right)
 RecDiffy.Results.CanonicalValue :: method public void Deconstruct(out RecDiffy.FieldType Type, out bool IsNull, out decimal Number, out System.DateOnly Date, out int Interned, out string? Text)
+RecDiffy.Results.CanonicalValue :: property public RecDiffy.EmptyReason Reason { get; init; }
 RecDiffy.Results.CanonicalValue :: property public RecDiffy.FieldType Type { get; init; }
 RecDiffy.Results.CanonicalValue :: property public System.DateOnly Date { get; init; }
 RecDiffy.Results.CanonicalValue :: property public bool IsNull { get; init; }
@@ -542,6 +704,11 @@ RecDiffy.Results.Disposition :: enum value RightOnly = 4
 RecDiffy.Results.Disposition :: enum value SearchIncomplete = 2
 RecDiffy.Results.Disposition :: enum value Suppressed = 6
 RecDiffy.Results.Disposition :: type public enum : int
+RecDiffy.Results.EvidenceState :: enum value BlankOnBoth = 0
+RecDiffy.Results.EvidenceState :: enum value Explained = 3
+RecDiffy.Results.EvidenceState :: enum value SkippedByCondition = 2
+RecDiffy.Results.EvidenceState :: enum value UnknownOnBoth = 1
+RecDiffy.Results.EvidenceState :: type public enum : int
 RecDiffy.Results.Explanation :: constructor public (string? CommittedBy, System.Collections.Generic.IReadOnlyList<RecDiffy.Results.PassAttempt> Trail, System.Collections.Generic.IReadOnlyList<RecDiffy.Results.Hint> Hints)
 RecDiffy.Results.Explanation :: method public RecDiffy.Results.Explanation <Clone>$()
 RecDiffy.Results.Explanation :: method public bool Equals(RecDiffy.Results.Explanation? other)
@@ -555,6 +722,27 @@ RecDiffy.Results.Explanation :: property public System.Collections.Generic.IRead
 RecDiffy.Results.Explanation :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.Results.PassAttempt> Trail { get; init; }
 RecDiffy.Results.Explanation :: property public string? CommittedBy { get; init; }
 RecDiffy.Results.Explanation :: type public sealed class implements System.IEquatable<RecDiffy.Results.Explanation>
+RecDiffy.Results.FieldCoverage :: constructor public (string PathId, string Field, int Pairs, int Measured, int PlainAgreements, int BlankOnBoth, int UnknownOnBoth, int SkippedByCondition, int Explained, int WithinTolerance, int Breaks)
+RecDiffy.Results.FieldCoverage :: method public RecDiffy.Results.FieldCoverage <Clone>$()
+RecDiffy.Results.FieldCoverage :: method public bool Equals(RecDiffy.Results.FieldCoverage? other)
+RecDiffy.Results.FieldCoverage :: method public override bool Equals(object? obj)
+RecDiffy.Results.FieldCoverage :: method public override int GetHashCode()
+RecDiffy.Results.FieldCoverage :: method public override string ToString()
+RecDiffy.Results.FieldCoverage :: method public static bool op_Equality(RecDiffy.Results.FieldCoverage? left, RecDiffy.Results.FieldCoverage? right)
+RecDiffy.Results.FieldCoverage :: method public static bool op_Inequality(RecDiffy.Results.FieldCoverage? left, RecDiffy.Results.FieldCoverage? right)
+RecDiffy.Results.FieldCoverage :: method public void Deconstruct(out string PathId, out string Field, out int Pairs, out int Measured, out int PlainAgreements, out int BlankOnBoth, out int UnknownOnBoth, out int SkippedByCondition, out int Explained, out int WithinTolerance, out int Breaks)
+RecDiffy.Results.FieldCoverage :: property public int BlankOnBoth { get; init; }
+RecDiffy.Results.FieldCoverage :: property public int Breaks { get; init; }
+RecDiffy.Results.FieldCoverage :: property public int Explained { get; init; }
+RecDiffy.Results.FieldCoverage :: property public int Measured { get; init; }
+RecDiffy.Results.FieldCoverage :: property public int Pairs { get; init; }
+RecDiffy.Results.FieldCoverage :: property public int PlainAgreements { get; init; }
+RecDiffy.Results.FieldCoverage :: property public int SkippedByCondition { get; init; }
+RecDiffy.Results.FieldCoverage :: property public int UnknownOnBoth { get; init; }
+RecDiffy.Results.FieldCoverage :: property public int WithinTolerance { get; init; }
+RecDiffy.Results.FieldCoverage :: property public string Field { get; init; }
+RecDiffy.Results.FieldCoverage :: property public string PathId { get; init; }
+RecDiffy.Results.FieldCoverage :: type public sealed class implements System.IEquatable<RecDiffy.Results.FieldCoverage>
 RecDiffy.Results.FieldDiff :: constructor public (RecDiffy.FieldId Field, RecDiffy.Results.FieldOutcome Outcome, RecDiffy.Results.CanonicalValue Left, RecDiffy.Results.CanonicalValue Right, RecDiffy.Results.Delta Delta, RecDiffy.Results.ToleranceId Tolerance, RecDiffy.Results.AttributionId Attribution, System.Collections.Immutable.ImmutableArray<string> AttributedTo)
 RecDiffy.Results.FieldDiff :: method public bool Equals(RecDiffy.Results.FieldDiff other)
 RecDiffy.Results.FieldDiff :: method public override bool Equals(object obj)
@@ -572,6 +760,22 @@ RecDiffy.Results.FieldDiff :: property public RecDiffy.Results.FieldOutcome Outc
 RecDiffy.Results.FieldDiff :: property public RecDiffy.Results.ToleranceId Tolerance { get; init; }
 RecDiffy.Results.FieldDiff :: property public System.Collections.Immutable.ImmutableArray<string> AttributedTo { get; init; }
 RecDiffy.Results.FieldDiff :: type public readonly struct implements System.IEquatable<RecDiffy.Results.FieldDiff>
+RecDiffy.Results.FieldEvidence :: constructor public (RecDiffy.FieldId Field, RecDiffy.Results.EvidenceState State, RecDiffy.EmptyReason Left, RecDiffy.EmptyReason Right)
+RecDiffy.Results.FieldEvidence :: method public RecDiffy.Results.FieldEvidence <Clone>$()
+RecDiffy.Results.FieldEvidence :: method public bool Equals(RecDiffy.Results.FieldEvidence? other)
+RecDiffy.Results.FieldEvidence :: method public override bool Equals(object? obj)
+RecDiffy.Results.FieldEvidence :: method public override int GetHashCode()
+RecDiffy.Results.FieldEvidence :: method public override string ToString()
+RecDiffy.Results.FieldEvidence :: method public static bool op_Equality(RecDiffy.Results.FieldEvidence? left, RecDiffy.Results.FieldEvidence? right)
+RecDiffy.Results.FieldEvidence :: method public static bool op_Inequality(RecDiffy.Results.FieldEvidence? left, RecDiffy.Results.FieldEvidence? right)
+RecDiffy.Results.FieldEvidence :: method public void Deconstruct(out RecDiffy.FieldId Field, out RecDiffy.Results.EvidenceState State, out RecDiffy.EmptyReason Left, out RecDiffy.EmptyReason Right)
+RecDiffy.Results.FieldEvidence :: property public RecDiffy.EmptyReason Left { get; init; }
+RecDiffy.Results.FieldEvidence :: property public RecDiffy.EmptyReason Right { get; init; }
+RecDiffy.Results.FieldEvidence :: property public RecDiffy.FieldId Field { get; init; }
+RecDiffy.Results.FieldEvidence :: property public RecDiffy.Results.AttributionId Attribution { get; init; }
+RecDiffy.Results.FieldEvidence :: property public RecDiffy.Results.EvidenceState State { get; init; }
+RecDiffy.Results.FieldEvidence :: property public System.Collections.Immutable.ImmutableArray<string> AttributedTo { get; init; }
+RecDiffy.Results.FieldEvidence :: type public sealed class implements System.IEquatable<RecDiffy.Results.FieldEvidence>
 RecDiffy.Results.FieldOutcome :: enum value Break = 3
 RecDiffy.Results.FieldOutcome :: enum value Exact = 1
 RecDiffy.Results.FieldOutcome :: enum value NotCompared = 0
@@ -665,8 +869,11 @@ RecDiffy.Results.ResultEntry :: property public RecDiffy.Results.Explanation Exp
 RecDiffy.Results.ResultEntry :: property public RecDiffy.Results.FieldOutcome Outcome { get; init; }
 RecDiffy.Results.ResultEntry :: property public RecDiffy.Results.GroupId Id { get; init; }
 RecDiffy.Results.ResultEntry :: property public System.Collections.Immutable.ImmutableArray<RecDiffy.Results.FieldDiff> Diffs { get; init; }
+RecDiffy.Results.ResultEntry :: property public System.Collections.Immutable.ImmutableArray<RecDiffy.Results.FieldEvidence> Evidence { get; init; }
 RecDiffy.Results.ResultEntry :: property public System.Collections.Immutable.ImmutableArray<RecDiffy.SourceRef> Left { get; init; }
 RecDiffy.Results.ResultEntry :: property public System.Collections.Immutable.ImmutableArray<RecDiffy.SourceRef> Right { get; init; }
+RecDiffy.Results.ResultEntry :: property public int FieldsCompared { get; init; }
+RecDiffy.Results.ResultEntry :: property public int FieldsMeasured { get; init; }
 RecDiffy.Results.ResultEntry :: property public string PathId { get; init; }
 RecDiffy.Results.ResultEntry :: type public sealed class implements System.IEquatable<RecDiffy.Results.ResultEntry>
 RecDiffy.Results.RowResult :: constructor public (RecDiffy.SourceRef Row, RecDiffy.Results.Disposition Disposition, RecDiffy.SuppressionReason? Suppression, RecDiffy.Results.InputValidity Validity, System.Collections.Generic.IReadOnlyList<RecDiffy.Diagnostic> Diagnostics, RecDiffy.Results.GroupId? EntryId)
@@ -685,6 +892,19 @@ RecDiffy.Results.RowResult :: property public RecDiffy.SourceRef Row { get; init
 RecDiffy.Results.RowResult :: property public RecDiffy.SuppressionReason? Suppression { get; init; }
 RecDiffy.Results.RowResult :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.Diagnostic> Diagnostics { get; init; }
 RecDiffy.Results.RowResult :: type public sealed class implements System.IEquatable<RecDiffy.Results.RowResult>
+RecDiffy.Results.RunCounts :: constructor public (int Entries, RecDiffy.Results.SideCounts Left, RecDiffy.Results.SideCounts Right)
+RecDiffy.Results.RunCounts :: method public RecDiffy.Results.RunCounts <Clone>$()
+RecDiffy.Results.RunCounts :: method public bool Equals(RecDiffy.Results.RunCounts? other)
+RecDiffy.Results.RunCounts :: method public override bool Equals(object? obj)
+RecDiffy.Results.RunCounts :: method public override int GetHashCode()
+RecDiffy.Results.RunCounts :: method public override string ToString()
+RecDiffy.Results.RunCounts :: method public static bool op_Equality(RecDiffy.Results.RunCounts? left, RecDiffy.Results.RunCounts? right)
+RecDiffy.Results.RunCounts :: method public static bool op_Inequality(RecDiffy.Results.RunCounts? left, RecDiffy.Results.RunCounts? right)
+RecDiffy.Results.RunCounts :: method public void Deconstruct(out int Entries, out RecDiffy.Results.SideCounts Left, out RecDiffy.Results.SideCounts Right)
+RecDiffy.Results.RunCounts :: property public RecDiffy.Results.SideCounts Left { get; init; }
+RecDiffy.Results.RunCounts :: property public RecDiffy.Results.SideCounts Right { get; init; }
+RecDiffy.Results.RunCounts :: property public int Entries { get; init; }
+RecDiffy.Results.RunCounts :: type public sealed class implements System.IEquatable<RecDiffy.Results.RunCounts>
 RecDiffy.Results.RunInfo :: constructor public (string ProfileHash, string ReferenceId, string ReferenceHash, string EngineVersion)
 RecDiffy.Results.RunInfo :: method public RecDiffy.Results.RunInfo <Clone>$()
 RecDiffy.Results.RunInfo :: method public bool Equals(RecDiffy.Results.RunInfo? other)
@@ -702,6 +922,7 @@ RecDiffy.Results.RunInfo :: property public string ReferenceId { get; init; }
 RecDiffy.Results.RunInfo :: type public sealed class implements System.IEquatable<RecDiffy.Results.RunInfo>
 RecDiffy.Results.RunSummary :: constructor public (int Matched, int Exact, int WithinTolerance, int Break, int LeftOnly, int RightOnly, int Ambiguous, int SearchIncomplete, int Quarantined, int Suppressed)
 RecDiffy.Results.RunSummary :: method public RecDiffy.Results.RunSummary <Clone>$()
+RecDiffy.Results.RunSummary :: method public System.Collections.Immutable.ImmutableArray<RecDiffy.Results.FieldCoverage> Coverage()
 RecDiffy.Results.RunSummary :: method public bool Equals(RecDiffy.Results.RunSummary? other)
 RecDiffy.Results.RunSummary :: method public override bool Equals(object? obj)
 RecDiffy.Results.RunSummary :: method public override int GetHashCode()
@@ -762,6 +983,24 @@ RecDiffy.Results.SideBySideSpec :: property public System.Collections.Generic.IR
 RecDiffy.Results.SideBySideSpec :: property public System.Collections.Generic.IReadOnlyList<string> Columns { get; init; }
 RecDiffy.Results.SideBySideSpec :: property public System.Collections.Generic.IReadOnlyList<string> Rows { get; init; }
 RecDiffy.Results.SideBySideSpec :: type public sealed class implements System.IEquatable<RecDiffy.Results.SideBySideSpec>
+RecDiffy.Results.SideCounts :: constructor public (int Read, int Matched, int Ambiguous, int SearchIncomplete, int Unmatched, int Unrouted, int Quarantined, int Suppressed)
+RecDiffy.Results.SideCounts :: method public RecDiffy.Results.SideCounts <Clone>$()
+RecDiffy.Results.SideCounts :: method public bool Equals(RecDiffy.Results.SideCounts? other)
+RecDiffy.Results.SideCounts :: method public override bool Equals(object? obj)
+RecDiffy.Results.SideCounts :: method public override int GetHashCode()
+RecDiffy.Results.SideCounts :: method public override string ToString()
+RecDiffy.Results.SideCounts :: method public static bool op_Equality(RecDiffy.Results.SideCounts? left, RecDiffy.Results.SideCounts? right)
+RecDiffy.Results.SideCounts :: method public static bool op_Inequality(RecDiffy.Results.SideCounts? left, RecDiffy.Results.SideCounts? right)
+RecDiffy.Results.SideCounts :: method public void Deconstruct(out int Read, out int Matched, out int Ambiguous, out int SearchIncomplete, out int Unmatched, out int Unrouted, out int Quarantined, out int Suppressed)
+RecDiffy.Results.SideCounts :: property public int Ambiguous { get; init; }
+RecDiffy.Results.SideCounts :: property public int Matched { get; init; }
+RecDiffy.Results.SideCounts :: property public int Quarantined { get; init; }
+RecDiffy.Results.SideCounts :: property public int Read { get; init; }
+RecDiffy.Results.SideCounts :: property public int SearchIncomplete { get; init; }
+RecDiffy.Results.SideCounts :: property public int Suppressed { get; init; }
+RecDiffy.Results.SideCounts :: property public int Unmatched { get; init; }
+RecDiffy.Results.SideCounts :: property public int Unrouted { get; init; }
+RecDiffy.Results.SideCounts :: type public sealed class implements System.IEquatable<RecDiffy.Results.SideCounts>
 RecDiffy.Results.SideReading :: constructor public (string Culture, string DecimalSeparator, string GroupSeparator, RecDiffy.Results.CultureOrigin Origin, bool StrictDateFormats)
 RecDiffy.Results.SideReading :: method public RecDiffy.Results.SideReading <Clone>$()
 RecDiffy.Results.SideReading :: method public bool Equals(RecDiffy.Results.SideReading? other)
@@ -815,6 +1054,23 @@ RecDiffy.RuleCall :: property public System.Collections.Generic.IReadOnlyDiction
 RecDiffy.RuleCall :: property public System.Collections.Generic.IReadOnlyDictionary<string, string> Strings { get; init; }
 RecDiffy.RuleCall :: property public string Rule { get; init; }
 RecDiffy.RuleCall :: type public sealed class implements System.IEquatable<RecDiffy.RuleCall>
+RecDiffy.RulePlan :: constructor public (string RuleId, RecDiffy.Rules.RulePhase Phase, RecDiffy.WhenClause? Condition, System.Collections.Generic.IReadOnlyList<string> Writes, System.Collections.Generic.IReadOnlyList<string> ReadsFields, RecDiffy.KnownNames ReadsColumns, RecDiffy.RuleCall Call)
+RecDiffy.RulePlan :: method public RecDiffy.RulePlan <Clone>$()
+RecDiffy.RulePlan :: method public bool Equals(RecDiffy.RulePlan? other)
+RecDiffy.RulePlan :: method public override bool Equals(object? obj)
+RecDiffy.RulePlan :: method public override int GetHashCode()
+RecDiffy.RulePlan :: method public override string ToString()
+RecDiffy.RulePlan :: method public static bool op_Equality(RecDiffy.RulePlan? left, RecDiffy.RulePlan? right)
+RecDiffy.RulePlan :: method public static bool op_Inequality(RecDiffy.RulePlan? left, RecDiffy.RulePlan? right)
+RecDiffy.RulePlan :: method public void Deconstruct(out string RuleId, out RecDiffy.Rules.RulePhase Phase, out RecDiffy.WhenClause? Condition, out System.Collections.Generic.IReadOnlyList<string> Writes, out System.Collections.Generic.IReadOnlyList<string> ReadsFields, out RecDiffy.KnownNames ReadsColumns, out RecDiffy.RuleCall Call)
+RecDiffy.RulePlan :: property public RecDiffy.KnownNames ReadsColumns { get; init; }
+RecDiffy.RulePlan :: property public RecDiffy.RuleCall Call { get; init; }
+RecDiffy.RulePlan :: property public RecDiffy.Rules.RulePhase Phase { get; init; }
+RecDiffy.RulePlan :: property public RecDiffy.WhenClause? Condition { get; init; }
+RecDiffy.RulePlan :: property public System.Collections.Generic.IReadOnlyList<string> ReadsFields { get; init; }
+RecDiffy.RulePlan :: property public System.Collections.Generic.IReadOnlyList<string> Writes { get; init; }
+RecDiffy.RulePlan :: property public string RuleId { get; init; }
+RecDiffy.RulePlan :: type public sealed class implements System.IEquatable<RecDiffy.RulePlan>
 RecDiffy.RuleRegistry :: constructor public ()
 RecDiffy.RuleRegistry :: method public RecDiffy.RuleRegistry <Clone>$()
 RecDiffy.RuleRegistry :: method public bool Equals(RecDiffy.RuleRegistry? other)
@@ -900,6 +1156,22 @@ RecDiffy.SideBuilder :: method public RecDiffy.SideBuilder Rule(RecDiffy.Rules.R
 RecDiffy.SideBuilder :: method public RecDiffy.SideBuilder Rule(RecDiffy.Rules.RulePhase phase, string name, System.Collections.Generic.IReadOnlyDictionary<string, string>? strings = null, System.Collections.Generic.IReadOnlyDictionary<string, System.Collections.Generic.IReadOnlyList<string>>? lists = null, System.Collections.Generic.IReadOnlyDictionary<string, System.Collections.Generic.IReadOnlyDictionary<string, string>>? maps = null, RecDiffy.WhenClause? when = null)
 RecDiffy.SideBuilder :: property public static RecDiffy.SideBuilder Empty { get; }
 RecDiffy.SideBuilder :: type public sealed class
+RecDiffy.SidePlan :: constructor public (string Name, string RowKey, System.Collections.Generic.IReadOnlyList<string>? DeclaredColumns, System.Collections.Generic.IReadOnlyList<RecDiffy.RulePlan> Rules, RecDiffy.ConsolidationLifecycle? Lifecycle, System.Collections.Generic.IReadOnlyList<RecDiffy.ConsolidationPackage> Packages)
+RecDiffy.SidePlan :: method public RecDiffy.SidePlan <Clone>$()
+RecDiffy.SidePlan :: method public bool Equals(RecDiffy.SidePlan? other)
+RecDiffy.SidePlan :: method public override bool Equals(object? obj)
+RecDiffy.SidePlan :: method public override int GetHashCode()
+RecDiffy.SidePlan :: method public override string ToString()
+RecDiffy.SidePlan :: method public static bool op_Equality(RecDiffy.SidePlan? left, RecDiffy.SidePlan? right)
+RecDiffy.SidePlan :: method public static bool op_Inequality(RecDiffy.SidePlan? left, RecDiffy.SidePlan? right)
+RecDiffy.SidePlan :: method public void Deconstruct(out string Name, out string RowKey, out System.Collections.Generic.IReadOnlyList<string>? DeclaredColumns, out System.Collections.Generic.IReadOnlyList<RecDiffy.RulePlan> Rules, out RecDiffy.ConsolidationLifecycle? Lifecycle, out System.Collections.Generic.IReadOnlyList<RecDiffy.ConsolidationPackage> Packages)
+RecDiffy.SidePlan :: property public RecDiffy.ConsolidationLifecycle? Lifecycle { get; init; }
+RecDiffy.SidePlan :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.ConsolidationPackage> Packages { get; init; }
+RecDiffy.SidePlan :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.RulePlan> Rules { get; init; }
+RecDiffy.SidePlan :: property public System.Collections.Generic.IReadOnlyList<string>? DeclaredColumns { get; init; }
+RecDiffy.SidePlan :: property public string Name { get; init; }
+RecDiffy.SidePlan :: property public string RowKey { get; init; }
+RecDiffy.SidePlan :: type public sealed class implements System.IEquatable<RecDiffy.SidePlan>
 RecDiffy.SourceInputException :: constructor public (System.Collections.Generic.IReadOnlyList<RecDiffy.InputError> errors)
 RecDiffy.SourceInputException :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.InputError> Errors { get; }
 RecDiffy.SourceInputException :: type public sealed class extends System.Exception

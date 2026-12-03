@@ -98,6 +98,9 @@ public sealed record ProfileDocument
     internal IReadOnlyDictionary<string, ConsolidationSide> Consolidation { get; init; } =
         new Dictionary<string, ConsolidationSide>(StringComparer.Ordinal);
 
+    /// <summary>What the reader accepted but did not use, in the order of the profile text: a misspelt or repeated member, a value of a type it cannot use, enum text that is not an exact name. Empty when the reader ignored nothing, and empty for a document that was not parsed from text. It never enters the profile hash.</summary>
+    public IReadOnlyList<ProfileDiagnostic> Diagnostics { get; init; } = ProfileDiagnostics.None;
+
     public static ProfileDocument Parse(string json)
     {
         ArgumentNullException.ThrowIfNull(json);

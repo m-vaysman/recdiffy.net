@@ -38,6 +38,9 @@ public sealed record RowContext
 
     internal InternPool Pool { get; init; } = InternPool.Empty;
 
+    // Set only while a rule runs whose source column is in neither the raw cells nor the canonical values.
+    internal bool ReadsAbsentColumn { get; init; }
+
     public ReferenceDataSet Reference { get; init; } = ReferenceDataSet.Empty;
 
     internal InstrumentMaster Instruments { get; init; } = InstrumentMaster.Empty;
@@ -85,12 +88,52 @@ public sealed record RowContext
 
     public bool IsNull(string field) => !Values.TryGetValue(field, out var cell) || cell.IsNull;
 
+    // Why a field holds no value: a field no rule wrote was never written, and an empty cell keeps the reason it was written with.
+    internal EmptyReason EmptyReasonOf(string field) =>
+        Values.TryGetValue(field, out var cell)
+            ? cell switch
+            {
+                { IsNull: false } => EmptyReason.NotEmpty,
+                { Reason: EmptyReason.NotEmpty } => EmptyReason.NeverWritten,
+                _ => cell.Reason,
+            }
+            : EmptyReason.NeverWritten;
+
     public RowContext Write(string field, CanonicalCell cell, string ruleId, string? raw, string? canonical) =>
         this with
         {
-            Values = Values.SetItem(field, cell),
+            Values = Values.SetItem(field, Classified(field, cell, raw)),
             Traces = Traces.Add(new TraceStep(ruleId, field, raw, canonical)),
         };
+
+    // A null written without a reason takes one from the text the rule says it read. No text, or blank text, is a blank
+    // source cell. Text equal to one of this row's own source cells is a value the rule could not read. Any other text is
+    // a value an earlier rule wrote and this rule dropped. A null written over a value the field already holds erases it,
+    // whatever the text was: a blank cell that replaces a known value is not a blank field.
+    private CanonicalCell Classified(string field, CanonicalCell cell, string? raw) =>
+        cell is { IsNull: true, Reason: EmptyReason.NotEmpty }
+            ? cell with
+            {
+                Reason = raw switch
+                {
+                    _ when Values.TryGetValue(field, out var held) && held.IsNull is false => EmptyReason.ErasedByRule,
+                    null when ReadsAbsentColumn => EmptyReason.ColumnAbsent,
+                    null => EmptyReason.BlankInSource,
+                    _ when string.IsNullOrWhiteSpace(raw) => EmptyReason.BlankInSource,
+                    _ when ReadsSourceCell(raw) => EmptyReason.Unreadable,
+                    _ => EmptyReason.ErasedByRule,
+                },
+            }
+            : cell;
+
+    private bool ReadsSourceCell(string raw)
+    {
+        var text = raw.Trim();
+        return Raw.Values.Any(value => string.Equals(InvariantText.Of(value)?.Trim(), text, StringComparison.Ordinal) || string.Equals(value?.ToString()?.Trim(), text, StringComparison.Ordinal));
+    }
+
+    // A column that is not there is not a blank cell. Only the rule's own "from" column is known here.
+    internal bool LacksColumn(string column) => Raw.ContainsKey(column) is false && Values.ContainsKey(column) is false;
 
     internal RowContext WithPool(InternPool pool) => this with { Pool = pool };
 

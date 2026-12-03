@@ -64,10 +64,15 @@ internal static class MemberAgreement
                 FieldType.Identifier => InternIdentifier(target, field, source.Pool.Identifier(cell.Interned), ruleId),
                 _ => target.Write(field, cell, ruleId, null, source.Display(field)),
             }
-            : Unknown(target, field, source, ruleId);
+            : Empty(target, field, source, ruleId);
 
+    // Members that must share a value do not: the combined value is unknown.
     public static RowContext Unknown(RowContext target, string field, RowContext typedBy, string ruleId) =>
-        target.Write(field, CanonicalCell.Null(typedBy.Values.TryGetValue(field, out var cell) ? cell.Type : FieldType.Text), ruleId, null, null);
+        target.Write(field, CanonicalCell.Null(typedBy.Values.TryGetValue(field, out var cell) ? cell.Type : FieldType.Text, EmptyReason.MembersDisagree), ruleId, null, null);
+
+    // A copy of an empty member stays empty for the reason the member is.
+    private static RowContext Empty(RowContext target, string field, RowContext source, string ruleId) =>
+        target.Write(field, CanonicalCell.Null(source.Values.TryGetValue(field, out var cell) ? cell.Type : FieldType.Text, source.EmptyReasonOf(field)), ruleId, null, null);
 
     private static RowContext InternSymbol(RowContext target, string field, string text, string ruleId)
     {

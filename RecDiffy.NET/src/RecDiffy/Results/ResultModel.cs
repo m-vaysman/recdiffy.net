@@ -63,7 +63,16 @@ public readonly record struct AttributionId(string Value);
 
 public readonly record struct Delta(DeltaKind Kind, decimal Number, int Days);
 
-public readonly record struct CanonicalValue(FieldType Type, bool IsNull, decimal Number, DateOnly Date, int Interned, string? Text = null);
+public readonly record struct CanonicalValue(FieldType Type, bool IsNull, decimal Number, DateOnly Date, int Interned, string? Text = null)
+{
+    /// <summary>Why the value is empty. <see cref="EmptyReason.NotEmpty"/> when it holds a value. It is not part of equality: two empty values are equal whatever emptied them.</summary>
+    public EmptyReason Reason { get; init; }
+
+    public bool Equals(CanonicalValue other) =>
+        Type == other.Type && IsNull == other.IsNull && Number == other.Number && Date == other.Date && Interned == other.Interned && string.Equals(Text, other.Text, StringComparison.Ordinal);
+
+    public override int GetHashCode() => HashCode.Combine(Type, IsNull, Number, Date, Interned, Text);
+}
 
 public readonly record struct FieldDiff(
     FieldId Field,
@@ -91,7 +100,7 @@ public readonly struct CanonicalRow
     // A null cell is reported as text. The field type is kept only when the cell has a value.
     public CanonicalValue this[string field] => _row.Values.TryGetValue(field, out var cell) && !cell.IsNull
         ? new CanonicalValue(cell.Type, false, cell.Number, cell.Date, cell.Interned, _row.Display(field))
-        : new CanonicalValue(FieldType.Text, true, 0m, default, 0);
+        : new CanonicalValue(FieldType.Text, true, 0m, default, 0) { Reason = _row.EmptyReasonOf(field) };
 
     public string Text(string field) => _row.Display(field) ?? "";
 }
@@ -111,7 +120,17 @@ public sealed record ResultEntry(
     ImmutableArray<SourceRef> Left,
     ImmutableArray<SourceRef> Right,
     ImmutableArray<FieldDiff> Diffs,
-    Explanation Explanation);
+    Explanation Explanation)
+{
+    /// <summary>How many fields the entry's path compares. Zero for an entry that is not matched.</summary>
+    public int FieldsCompared { get; init; }
+
+    /// <summary>How many of those fields were measured: the compared fields less those skipped by an <c>applicableWhen</c> condition.</summary>
+    public int FieldsMeasured { get; init; }
+
+    /// <summary>The compared fields that are not a plain agreement of two established values and are not in <see cref="Diffs"/>. Empty when every field plainly agrees.</summary>
+    public ImmutableArray<FieldEvidence> Evidence { get; init; } = [];
+}
 
 public sealed record RowResult(
     SourceRef Row,
@@ -153,7 +172,23 @@ public sealed record RunSummary(
     int Ambiguous,
     int SearchIncomplete,
     int Quarantined,
-    int Suppressed);
+    int Suppressed)
+{
+    /// <summary>Per path, in the profile's order, and per compared field, in the path's declared order: how the field fared over the path's matched entries. A path with no matched entry has rows of zeros.</summary>
+    public ImmutableArray<FieldCoverage> Coverage() => Rows;
+
+    // Not a public property, so the summary's text stays the ten counts it has always printed.
+    internal ImmutableArray<FieldCoverage> Rows { get; init; } = [];
+
+    // An immutable array compares by reference, so two runs that counted the same would otherwise differ.
+    public bool Equals(RunSummary? other) =>
+        other is not null
+        && (Matched, Exact, WithinTolerance, Break, LeftOnly, RightOnly, Ambiguous, SearchIncomplete, Quarantined, Suppressed)
+            == (other.Matched, other.Exact, other.WithinTolerance, other.Break, other.LeftOnly, other.RightOnly, other.Ambiguous, other.SearchIncomplete, other.Quarantined, other.Suppressed)
+        && Rows.AsSpan().SequenceEqual(other.Rows.AsSpan());
+
+    public override int GetHashCode() => HashCode.Combine(Matched, Exact, WithinTolerance, Break, LeftOnly, RightOnly, Ambiguous, HashCode.Combine(SearchIncomplete, Quarantined, Suppressed, Rows.Length));
+}
 
 internal interface IFieldComparer<T>
     where T : unmanaged

@@ -62,9 +62,9 @@ internal static class Intake
 
     private static RowContext Invoke(CompiledRule rule, RowContext row)
     {
-        var next = row;
+        var next = rule.Source is { } column && row.LacksColumn(column) ? row with { ReadsAbsentColumn = true } : row;
         rule.Rule.Apply(ref next);
-        return next;
+        return next.ReadsAbsentColumn ? next with { ReadsAbsentColumn = false } : next;
     }
 
     // A keyless row is normalized like any row, so lifecycle can read its action and target and quarantine the chain it

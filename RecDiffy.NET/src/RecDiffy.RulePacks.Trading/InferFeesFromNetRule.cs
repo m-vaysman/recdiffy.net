@@ -31,7 +31,7 @@ internal sealed class InferFeesFromNetRule(string to, int scale, MidpointMode mi
         row = Fees(row) switch
         {
             { } fees => Write(row, Rounding.Round(fees, scale, midpoint)),
-            null => row.Write(to, CanonicalCell.Null(FieldType.Decimal), RuleId, row.Display(TradeFields.NetCash), null),
+            null => row.Write(to, CanonicalCell.Null(FieldType.Decimal, EmptyReason.ErasedByRule), RuleId, row.Display(TradeFields.NetCash), null),
         };
 
     private decimal? Fees(RowContext row) =>

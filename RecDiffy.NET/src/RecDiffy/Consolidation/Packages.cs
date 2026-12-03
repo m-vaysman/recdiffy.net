@@ -114,7 +114,7 @@ internal static class Packages
     // unknown too, with AggregateOverflow naming the field (#224).
     private static PackageProjection Sum(PackageProjection projection, string field, IReadOnlyList<ConsolidatedRow> members) =>
         members.Any(member => member.Context.IsNull(field))
-            ? projection with { Context = projection.Context.Write(field, CanonicalCell.Null(FieldType.Decimal), "package.sum", null, null) }
+            ? projection with { Context = projection.Context.Write(field, CanonicalCell.Null(FieldType.Decimal, EmptyReason.IncompleteSum), "package.sum", null, null) }
             : projection with { Context = WriteChecked(projection.Context, field, CheckedDecimal.Sum(members.Select(member => member.Context.Values[field].Number)), "package.sum") };
 
     // The member with the role supplies the value. Several members with the role must agree, else the field is unknown.
@@ -145,11 +145,11 @@ internal static class Packages
             ([], _) or (_, []) => projection with { Failure = "IncompletePackage" },
             _ when MemberAgreement.Agree(pay, field, use) is false || MemberAgreement.Agree(receive, field, use) is false => projection with
             {
-                Context = projection.Context.Write(field, CanonicalCell.Null(FieldType.Decimal), "package.difference", null, null)
+                Context = projection.Context.Write(field, CanonicalCell.Null(FieldType.Decimal, EmptyReason.MembersDisagree), "package.difference", null, null)
                     .Diagnose(MemberAgreement.Disagree, DiagnosticSeverity.Warning, "package", field, null),
             },
             ([var left, ..], [var right, ..]) when left.IsNull(field) || right.IsNull(field) =>
-                projection with { Context = projection.Context.Write(field, CanonicalCell.Null(FieldType.Decimal), "package.difference", null, null) },
+                projection with { Context = projection.Context.Write(field, CanonicalCell.Null(FieldType.Decimal, EmptyReason.IncompleteSum), "package.difference", null, null) },
             ([var left, ..], [var right, ..]) => projection with { Context = WriteChecked(projection.Context, field, CheckedDecimal.Subtract(left.Values[field].Number, right.Values[field].Number), "package.difference") },
         };
     }
@@ -176,7 +176,7 @@ internal static class Packages
         value switch
         {
             { } number => WriteNumber(target, field, number, ruleId),
-            null => target.Write(field, CanonicalCell.Null(FieldType.Decimal), ruleId, null, null)
+            null => target.Write(field, CanonicalCell.Null(FieldType.Decimal, EmptyReason.Overflow), ruleId, null, null)
                 .Diagnose(CheckedDecimal.Overflow, DiagnosticSeverity.Warning, "package", field, null),
         };
 
