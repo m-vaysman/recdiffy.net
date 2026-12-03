@@ -429,4 +429,4 @@ See the [Architecture Overview](https://github.com/m-vaysman/recdiffy.net/wiki/A
 
 ## License
 
-RecDiffy.NET is licensed under the [MIT License](https://github.com/m-vaysman/recdiffy.net/blob/main/LICENSE).
+RecDiffy.NET is licensed under the [PolyForm Internal Use License 1.0.0](https://github.com/m-vaysman/recdiffy.net/blob/main/LICENSE): free for the internal business operations of you and your company, with no right to distribute it or ship it inside a product. Anything else needs a commercial license from the copyright holder. Versions up to and including 1.3.0-preview.1 were released under the [MIT License](https://github.com/m-vaysman/recdiffy.net/blob/main/LICENSE-MIT) and remain available under it. See [NOTICE.md](https://github.com/m-vaysman/recdiffy.net/blob/main/NOTICE.md).

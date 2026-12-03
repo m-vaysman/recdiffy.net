@@ -1,6 +1,6 @@
 # RecDiffy.NET
 
-> RecDiffy.NET is an MIT-licensed reconciliation engine for .NET 8 and later. Give it two lists of records, called left and right, and a profile that declares the fields, how each side's cells are normalized, optional lifecycle and package consolidation, the matching passes and the comparison tolerances. It matches the records, compares every field at the tolerance you set, and explains every row left over. A run goes Normalize → Consolidate → Match → Compare → Explain.
+> RecDiffy.NET is a reconciliation engine, licensed for internal business use (PolyForm Internal Use 1.0.0), for .NET 8 and later. Give it two lists of records, called left and right, and a profile that declares the fields, how each side's cells are normalized, optional lifecycle and package consolidation, the matching passes and the comparison tolerances. It matches the records, compares every field at the tolerance you set, and explains every row left over. A run goes Normalize → Consolidate → Match → Compare → Explain.
 
 This is the root of the RecDiffy.NET docs for language models. Each section below has its own llms.txt: fetch the one your task needs, then follow its links down to the pages. Every page is Markdown.
 
