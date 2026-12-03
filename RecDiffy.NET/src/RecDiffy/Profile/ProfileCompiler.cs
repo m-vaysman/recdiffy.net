@@ -449,7 +449,7 @@ internal sealed record SideCompilation(ImmutableDictionary<string, WriteSite> Wr
         ProfileError[] errors = [.. readErrors, .. writeErrors, .. unknown];
         var written = rule.Writes.Aggregate(WrittenSites, (sites, write) => sites.SetItem(write.Name, new WriteSite(call.Rule, call.When)));
         return errors.Length == 0
-            ? this with { WrittenSites = written, Rules = Rules.Add(new CompiledRule(rule, call.When)) }
+            ? this with { WrittenSites = written, Rules = Rules.Add(new CompiledRule(rule, call.When, call)) }
             : this with { Errors = Errors.AddRange(errors) };
     }
 
@@ -466,10 +466,15 @@ internal sealed record SideCompilation(ImmutableDictionary<string, WriteSite> Wr
 
 internal sealed record WriteSite(string Rule, WhenClause? When);
 
-internal sealed record CompiledRule(INormalizationRule Rule, WhenClause? When);
+internal sealed record CompiledRule(INormalizationRule Rule, WhenClause? When, RuleCall? Call = null)
+{
+    public string? Source => Call?.Strings.GetValueOrDefault("from");
+}
 
 public sealed class CompiledProfile
 {
+    private readonly Lazy<ProfilePlan> _plan;
+
     internal CompiledProfile(
         string profileId,
         string version,
@@ -492,6 +497,7 @@ public sealed class CompiledProfile
         Document = document;
         LeftRules = leftRules;
         RightRules = rightRules;
+        _plan = new Lazy<ProfilePlan>(() => ProfilePlanBuilder.From(this));
     }
 
     public string ProfileId { get; }
@@ -504,10 +510,16 @@ public sealed class CompiledProfile
 
     public ProfileDocument Document { get; }
 
+    /// <summary>What the reader ignored when it read the profile text: <see cref="ProfileDocument.Diagnostics"/> of <see cref="Document"/>.</summary>
+    public IReadOnlyList<ProfileDiagnostic> Diagnostics => Document.Diagnostics;
+
     /// <summary>How each side's text is read, resolved once at compile and keyed by side name (<c>left</c>, <c>right</c>).</summary>
     public IReadOnlyDictionary<string, SideReading> Reading { get; internal init; } = ImmutableDictionary<string, SideReading>.Empty;
 
     internal AttributionRegistry Attributions { get; init; } = AttributionRegistry.Empty;
+
+    /// <summary>What this profile will run, read from the compiled model: each side's rules, consolidation and declared columns, and each path's passes and compared fields.</summary>
+    public ProfilePlan Plan => _plan.Value;
 
     internal IReadOnlyList<CompiledRule> LeftRules { get; }
 

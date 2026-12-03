@@ -45,10 +45,34 @@ public readonly record struct FieldId(string Name)
 
 public readonly record struct SourceRef(string Source, string RowKey, int Ordinal);
 
+// Why a cell holds no value. NotEmpty is also what a null written without a reason carries until RowContext.Write classifies it.
+public enum EmptyReason : byte
+{
+    NotEmpty = 0,
+    BlankInSource,
+    NeverWritten,
+    ErasedByRule,
+    Unreadable,
+    MembersDisagree,
+    IncompleteSum,
+    Overflow,
+    ColumnAbsent,
+}
+
 public readonly record struct CanonicalCell(FieldType Type, bool IsNull, decimal Number, DateOnly Date, int Interned, string? Text)
 {
+    public EmptyReason Reason { get; init; }
+
     // Interned 0 is also the first pooled id. Callers must read IsNull before Interned.
     public static CanonicalCell Null(FieldType type) => new(type, true, 0m, default, 0, null);
+
+    public static CanonicalCell Null(FieldType type, EmptyReason reason) => new(type, true, 0m, default, 0, null) { Reason = reason };
+
+    // Two empty cells are equal whatever emptied them: the reason is not part of equality.
+    public bool Equals(CanonicalCell other) =>
+        Type == other.Type && IsNull == other.IsNull && Number == other.Number && Date == other.Date && Interned == other.Interned && string.Equals(Text, other.Text, StringComparison.Ordinal);
+
+    public override int GetHashCode() => HashCode.Combine(Type, IsNull, Number, Date, Interned, Text);
 
     public static CanonicalCell FromDecimal(decimal value) => new(FieldType.Decimal, false, value, default, 0, null);
 

@@ -1,0 +1,103 @@
+using RecDiffy.Rules;
+using System.Collections.Immutable;
+using System.Reflection;
+
+namespace RecDiffy;
+
+// The plan is read from the compiled model: the rules that were built, the document's consolidation, and the engine's own
+// diff plan. A pass's defaults repeat the two lines of CascadeMatcher that apply them (Create and Key).
+internal static class ProfilePlanBuilder
+{
+    private static readonly string[] SharedRefKey = ["Counterparty", "TradeRef"];
+
+    // The assemblies that ship the rules whose column parameters SourceColumnCheck knows.
+    private static readonly string[] ShippedAssemblies = [typeof(ProfilePlanBuilder).Assembly.GetName().Name!, "RecDiffy.RulePacks.Trading"];
+
+    public static ProfilePlan From(CompiledProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        var document = profile.Document;
+        return new ProfilePlan(
+            SideOf(profile, "left", profile.LeftRules),
+            SideOf(profile, "right", profile.RightRules),
+            [.. document.Paths.Select(path => Path(profile, path))],
+            document.Midpoint,
+            document.Limits);
+    }
+
+    private static SidePlan SideOf(CompiledProfile profile, string name, IReadOnlyList<CompiledRule> rules)
+    {
+        var document = profile.Document;
+        var consolidation = document.Consolidation.TryGetValue(name, out var found) ? found : null;
+        return new SidePlan(
+            name,
+            document.SourceKeys.GetValueOrDefault(name) ?? "",
+            document.SourceColumns.TryGetValue(name, out var columns) ? [.. columns] : null,
+            [.. rules.Select(Rule)],
+            consolidation?.Lifecycle is { } lifecycle ? new ConsolidationLifecycle(lifecycle.ActionField, lifecycle.TargetField, lifecycle.ScopeField, lifecycle.CorrPointsAt) : null,
+            [.. (consolidation?.Packages ?? []).Select(Package)]);
+    }
+
+    private static RulePlan Rule(CompiledRule compiled)
+    {
+        var rule = compiled.Rule;
+        var call = compiled.Call ?? new RuleCall(rule.RuleId, compiled.When, ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, IReadOnlyList<string>>.Empty, ImmutableDictionary<string, IReadOnlyDictionary<string, string>>.Empty);
+        return new RulePlan(
+            rule.RuleId,
+            rule.Phase,
+            compiled.When,
+            [.. rule.Writes.Select(field => field.Name)],
+            [.. rule.Reads.Select(field => field.Name)],
+            Shipped(rule) ? KnownNames.Of(SourceColumnCheck.ColumnReferences(call).Select(reference => reference.Column).Distinct(StringComparer.Ordinal)) : KnownNames.Unknown,
+            call);
+    }
+
+    private static bool Shipped(INormalizationRule rule) =>
+        ShippedAssemblies.Contains(rule.GetType().Assembly.GetName().Name, StringComparer.Ordinal);
+
+    private static ConsolidationPackage Package(PackagePlan package) => new(
+        package.LinkField,
+        package.RoleField,
+        [.. package.RequiredRoles],
+        [.. package.Aggregates.Select(aggregate => new ConsolidationAggregator(aggregate.Field, Kind(aggregate.Kind), aggregate.Role, aggregate.OtherRole))]);
+
+    private static AggregatorKind Kind(AggregateKind kind) => kind switch
+    {
+        AggregateKind.Same => AggregatorKind.Same,
+        AggregateKind.Sum => AggregatorKind.Sum,
+        AggregateKind.FromRole => AggregatorKind.FromRole,
+        AggregateKind.DifferenceByRole => AggregatorKind.DifferenceByRole,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown aggregator kind."),
+    };
+
+    private static PathPlan Path(CompiledProfile profile, PathDeclaration path) => new(
+        path.Id,
+        path.Route,
+        [.. path.Passes.Select(pass => Pass(pass, profile.Document.Limits))],
+        [.. DiffPlan.From(path, profile.Document.Fields, profile.Document.Midpoint, profile.Attributions).Steps
+            .Select(step => new ComparedFieldPlan(
+                step.Field,
+                step.Tolerance ?? new ToleranceDeclaration("Exact", null, null, null, null),
+                step.ApplicableWhen,
+                step.Attribution))]);
+
+    private static PassPlan Pass(PassDeclaration pass, SearchLimits limits)
+    {
+        var isGroup = pass.Pass is "match.groupSum";
+        var key = (pass.Pass, pass.Key) switch
+        {
+            ("match.sharedRef", { Count: 0 }) => SharedRefKey,
+            _ when isGroup => [],
+            _ => pass.Key,
+        };
+        return new PassPlan(
+            pass.Id,
+            pass.Pass,
+            [.. key],
+            isGroup ? [.. pass.Block] : [],
+            isGroup ? [.. pass.Conserve] : [],
+            isGroup ? (pass.Many is "right" ? Side.Right : Side.Left) : null,
+            isGroup ? [.. pass.Block] : [.. key],
+            pass.Pass is "match.sharedRef" ? limits.MaxGroupSize : pass.MaxGroupSize ?? limits.MaxGroupSize);
+    }
+}

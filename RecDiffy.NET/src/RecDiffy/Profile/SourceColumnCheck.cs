@@ -65,13 +65,19 @@ internal static class SourceColumnCheck
         return [.. rowKey, .. rules];
     }
 
-    private static IEnumerable<(string Name, string Location)> CallReads(string location, RuleCall call)
+    // The parameters of a rule call that name a source column, with the column each names.
+    internal static IEnumerable<(string Parameter, string Column)> ColumnReferences(RuleCall call)
     {
         string[] names = ["from", .. ColumnParameters.GetValueOrDefault(call.Rule) ?? []];
-        var columns = names
+        return names
             .Distinct(StringComparer.Ordinal)
             .Where(call.Strings.ContainsKey)
-            .Select(name => (call.Strings[name], $"{location}.{name}"));
+            .Select(name => (name, call.Strings[name]));
+    }
+
+    private static IEnumerable<(string Name, string Location)> CallReads(string location, RuleCall call)
+    {
+        var columns = ColumnReferences(call).Select(reference => (reference.Column, $"{location}.{reference.Parameter}"));
         var when = call.When is { } condition
             ? [(condition.Field, $"{location}.when.field")]
             : Array.Empty<(string, string)>();

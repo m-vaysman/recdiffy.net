@@ -21,7 +21,7 @@ internal sealed class DirtyToCleanRule(string to, int scale, MidpointMode midpoi
         CleanPrice(row, dirty) switch
         {
             { } clean => row.Write(to, CanonicalCell.FromDecimal(clean), RuleId, row.Display(to), clean.ToString(CultureInfo.InvariantCulture)),
-            null => row.Write(to, CanonicalCell.Null(FieldType.Decimal), RuleId, row.Display(to), null)
+            null => row.Write(to, CanonicalCell.Null(FieldType.Decimal, EmptyReason.ErasedByRule), RuleId, row.Display(to), null)
                 .Diagnose("PriceParse", DiagnosticSeverity.Invalid, RuleId, to, row.Display(to)),
         };
 

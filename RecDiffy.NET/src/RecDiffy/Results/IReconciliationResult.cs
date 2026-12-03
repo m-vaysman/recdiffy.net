@@ -13,6 +13,9 @@ public interface IReconciliationResult
 
     RunSummary Summary { get; }
 
+    /// <summary>The number of entries, and per side the input rows read and what became of them. A reader can recount these from <see cref="Entries"/> and <see cref="Rows"/>.</summary>
+    RunCounts Counts { get; }
+
     ISideBySideView BuildSideBySide(SideBySideSpec spec);
 
     CanonicalRow Projection(GroupId entry, Side side);

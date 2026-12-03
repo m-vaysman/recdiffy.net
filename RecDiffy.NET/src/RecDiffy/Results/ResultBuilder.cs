@@ -64,12 +64,13 @@ internal static class ResultBuilder
         var entryByRow = Index(entries, left.Concat(right).ToArray());
         var entryById = entries.ToDictionary(entry => entry.Id);
         var rows = left.Concat(right).SelectMany(row => row.Members.Select(member => Row(row, member, entryByRow, entryById, projections))).ToImmutableArray();
-        var summary = Summarize(entries, rows);
+        var summary = Summarize(entries, rows) with { Rows = Coverage(profile, routed, built.Select(item => item.Entry)) };
         return new ReconciliationResult(
             new RunInfo(profile.Hash, reference.Id, reference.ContentHash, EngineVersion()) { Reading = profile.Reading },
             entries.ToImmutableArray(),
             rows,
             summary,
+            Counts(entries, rows, left.Sum(row => row.Members.Count), entryById),
             projections,
             left.Concat(right).SelectMany(row => row.Members.Select(member => (member, row.Context))).ToDictionary(pair => pair.member, pair => pair.Context));
     }
@@ -79,7 +80,8 @@ internal static class ResultBuilder
     {
         var left = Aggregate(group.Left, plan, equal, use);
         var right = Aggregate(group.Right, plan, equal, use);
-        var diffs = FieldDiffer.Compare(left, right, plan);
+        var examined = FieldDiffer.Examine(left, right, plan);
+        var diffs = examined.Diffs;
         var outcome = diffs.Any(diff => diff.Outcome == FieldOutcome.Break)
             ? FieldOutcome.Break
             : diffs.Any(diff => diff.Outcome == FieldOutcome.WithinTolerance) ? FieldOutcome.WithinTolerance : FieldOutcome.Exact;
@@ -95,7 +97,12 @@ internal static class ResultBuilder
                 group.Left.SelectMany(row => row.Members).ToImmutableArray(),
                 group.Right.SelectMany(row => row.Members).ToImmutableArray(),
                 diffs.ToImmutableArray(),
-                new Explanation(group.PassId, [new PassAttempt(group.PassId, PassVerdict.Committed, TrailKey(path, group, use), members.ToImmutableArray(), null)], [])),
+                new Explanation(group.PassId, [new PassAttempt(group.PassId, PassVerdict.Committed, TrailKey(path, group, use), members.ToImmutableArray(), null)], []))
+            {
+                FieldsCompared = plan.Steps.Length,
+                FieldsMeasured = examined.Measured,
+                Evidence = examined.Evidence,
+            },
             left,
             right);
     }
@@ -286,11 +293,11 @@ internal static class ResultBuilder
     // A sum past the decimal range is unknown, with AggregateOverflow naming the field (#224).
     private static RowContext Sum(RowContext current, DiffStep step, IReadOnlyList<RowContext> members, MidpointMode midpoint) =>
         members.Any(member => member.IsNull(step.Field.Name))
-            ? current.Write(step.Field.Name, CanonicalCell.Null(FieldType.Decimal), "aggregate", null, null)
+            ? current.Write(step.Field.Name, CanonicalCell.Null(FieldType.Decimal, EmptyReason.IncompleteSum), "aggregate", null, null)
             : CheckedDecimal.Sum(members.Select(member => member.Values[step.Field.Name].Number)) switch
             {
                 { } total => current.Write(step.Field.Name, CanonicalCell.FromDecimal(Rounding.Round(total, step.Field.Scale, midpoint)), "aggregate", null, null),
-                null => current.Write(step.Field.Name, CanonicalCell.Null(FieldType.Decimal), "aggregate", null, null)
+                null => current.Write(step.Field.Name, CanonicalCell.Null(FieldType.Decimal, EmptyReason.Overflow), "aggregate", null, null)
                     .Diagnose(CheckedDecimal.Overflow, DiagnosticSeverity.Warning, "aggregate", step.Field.Name, null),
             };
 
@@ -347,6 +354,102 @@ internal static class ResultBuilder
         return new GroupId(Convert.ToHexString(hash.AsSpan(0, 16)).ToLowerInvariant());
     }
 
+    // The rows are the left side's members followed by the right side's, so one pass over each half counts every row once.
+    private static RunCounts Counts(IReadOnlyList<ResultEntry> entries, ImmutableArray<RowResult> rows, int leftRows, Dictionary<GroupId, ResultEntry> entryById) =>
+        new(entries.Count, SideOf(rows, 0, leftRows, entryById), SideOf(rows, leftRows, rows.Length, entryById));
+
+    private static SideCounts SideOf(ImmutableArray<RowResult> rows, int from, int to, Dictionary<GroupId, ResultEntry> entryById)
+    {
+        int matched = 0, ambiguous = 0, incomplete = 0, unmatched = 0, unrouted = 0, quarantined = 0, suppressed = 0;
+        for (var index = from; index < to; index++)
+        {
+            switch (rows[index].Disposition)
+            {
+                case Disposition.Matched: matched++; break;
+                case Disposition.Ambiguous: ambiguous++; break;
+                case Disposition.SearchIncomplete: incomplete++; break;
+                case Disposition.Quarantined: quarantined++; break;
+                case Disposition.Suppressed: suppressed++; break;
+                default:
+                    unmatched++;
+                    if (rows[index].EntryId is { } id && entryById.TryGetValue(id, out var entry) && entry.PathId.Length == 0)
+                        unrouted++;
+                    break;
+            }
+        }
+
+        return new SideCounts(to - from, matched, ambiguous, incomplete, unmatched, unrouted, quarantined, suppressed);
+    }
+
+    // One tally per path, one slot per compared field in plan order. The entries are read once and nothing is allocated for one.
+    private static ImmutableArray<FieldCoverage> Coverage(CompiledProfile profile, IReadOnlyList<(PathDeclaration Path, MatchReport Match)> routed, IEnumerable<ResultEntry> matched)
+    {
+        var tallies = new Dictionary<string, PathTally>(StringComparer.Ordinal);
+        foreach (var item in routed)
+        {
+            var names = DiffPlan.From(item.Path, profile.Document.Fields, profile.Document.Midpoint, profile.Attributions).Steps.Select(step => step.Field.Name).ToArray();
+            tallies.TryAdd(item.Path.Id, new PathTally(item.Path.Id, names));
+        }
+
+        foreach (var entry in matched)
+        {
+            if (tallies.TryGetValue(entry.PathId, out var tally))
+                tally.Add(entry);
+        }
+
+        return [.. tallies.Values.SelectMany(tally => tally.Rows())];
+    }
+
+    private sealed class PathTally(string pathId, string[] names)
+    {
+        private readonly Dictionary<string, int> _index = names.Select((name, position) => (name, position)).ToDictionary(pair => pair.name, pair => pair.position, StringComparer.Ordinal);
+        private readonly int[] _blank = new int[names.Length];
+        private readonly int[] _unknown = new int[names.Length];
+        private readonly int[] _skipped = new int[names.Length];
+        private readonly int[] _explained = new int[names.Length];
+        private readonly int[] _within = new int[names.Length];
+        private readonly int[] _breaks = new int[names.Length];
+        private int _pairs;
+
+        public void Add(ResultEntry entry)
+        {
+            _pairs++;
+            foreach (var item in entry.Evidence)
+            {
+                if (_index.TryGetValue(item.Field.Name, out var at))
+                {
+                    var column = item.State switch
+                    {
+                        EvidenceState.BlankOnBoth => _blank,
+                        EvidenceState.UnknownOnBoth => _unknown,
+                        EvidenceState.SkippedByCondition => _skipped,
+                        _ => _explained,
+                    };
+                    column[at]++;
+                }
+            }
+
+            foreach (var diff in entry.Diffs)
+            {
+                if (_index.TryGetValue(diff.Field.Name, out var at))
+                    (diff.Outcome is FieldOutcome.WithinTolerance ? _within : _breaks)[at]++;
+            }
+        }
+
+        public IEnumerable<FieldCoverage> Rows() => names.Select((name, at) => new FieldCoverage(
+            pathId,
+            name,
+            _pairs,
+            _pairs - _skipped[at],
+            _pairs - _blank[at] - _unknown[at] - _skipped[at] - _explained[at] - _within[at] - _breaks[at],
+            _blank[at],
+            _unknown[at],
+            _skipped[at],
+            _explained[at],
+            _within[at],
+            _breaks[at]));
+    }
+
     // LeftOnly and RightOnly count entries, so they exclude unrouted rows and rows excluded as Invalid that still show as LeftOnly or RightOnly in Rows.
     private static RunSummary Summarize(IReadOnlyList<ResultEntry> entries, IReadOnlyList<RowResult> rows) => new(
         entries.Count(entry => entry.Alignment == Alignment.Matched),
@@ -376,6 +479,7 @@ internal sealed class ReconciliationResult(
     ImmutableArray<ResultEntry> entries,
     ImmutableArray<RowResult> rows,
     RunSummary summary,
+    RunCounts counts,
     Dictionary<GroupId, (RowContext Left, RowContext Right)> projections,
     Dictionary<SourceRef, RowContext> contexts) : IReconciliationResult
 {
@@ -389,6 +493,8 @@ internal sealed class ReconciliationResult(
     public ImmutableArray<RowResult> Rows { get; } = rows;
 
     public RunSummary Summary { get; } = summary ?? throw new ArgumentNullException(nameof(summary));
+
+    public RunCounts Counts { get; } = counts ?? throw new ArgumentNullException(nameof(counts));
 
     public ISideBySideView BuildSideBySide(SideBySideSpec spec)
     {

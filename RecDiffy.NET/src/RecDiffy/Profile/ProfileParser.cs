@@ -6,7 +6,12 @@ namespace RecDiffy;
 
 internal static class ProfileParser
 {
+    // The side names a run reads: left and right, the names of the Side enum in profile spelling.
+    private static readonly string[] SideNames = [.. Enum.GetNames<Side>().Select(name => name.ToLowerInvariant())];
+
     // Only JsonException becomes InvalidJson. A wrong JSON type after the root is accepted throws from the reader.
+    // Every read goes through a ProfileNode, which records what the reader asked for, so that what it never asked for,
+    // and what it could not use, is reported as the document's Diagnostics. Nothing it reports changes what is read.
     public static ProfileDocument Parse(string json)
     {
         JsonDocument document;
@@ -21,8 +26,9 @@ internal static class ProfileParser
 
         using (document)
         {
-            var root = document.RootElement;
-            var errors = root.ValueKind == JsonValueKind.Object
+            var log = new ProfileReadLog();
+            var root = log.Root(document.RootElement);
+            var errors = root.Kind == JsonValueKind.Object
                 ? ImmutableList<ProfileError>.Empty
                 : ImmutableList.Create(new ProfileError("InvalidJson", "Profile root must be an object."));
             if (errors.Count > 0)
@@ -32,16 +38,16 @@ internal static class ProfileParser
                 .AddRange(Require(root, "formatVersion"))
                 .AddRange(Require(root, "profileId"))
                 .AddRange(Require(root, "version"))
-                .AddRange(root.TryGetProperty("fields", out _) ? [] : [new ProfileError("MissingParameter", "fields is required.")])
-                .AddRange(root.TryGetProperty("paths", out _) ? [] : [new ProfileError("MissingParameter", "paths is required.")]);
+                .AddRange(root.TryGet("fields", out _) ? [] : [new ProfileError("MissingParameter", "fields is required.")])
+                .AddRange(root.TryGet("paths", out _) ? [] : [new ProfileError("MissingParameter", "paths is required.")]);
             if (errors.Count > 0)
                 throw new ProfileCompileException(errors);
 
             return new ProfileDocument
             {
-                FormatVersion = root.GetProperty("formatVersion").GetInt32(),
-                ProfileId = root.GetProperty("profileId").GetString() ?? "",
-                Version = root.GetProperty("version").GetString() ?? "",
+                FormatVersion = root.Get("formatVersion").Element.GetInt32(),
+                ProfileId = root.Get("profileId").Text(),
+                Version = root.Get("version").Text(),
                 Midpoint = ReadMidpoint(root),
                 Fields = ReadFields(root),
                 Normalization = ReadNormalization(root),
@@ -53,29 +59,39 @@ internal static class ProfileParser
                 StrictDateFormats = ReadStrictDateFormats(root, "strictDateFormats"),
                 SourceReadings = ReadSourceReadings(root).ToImmutableDictionary(StringComparer.Ordinal),
                 SourceColumns = ReadSourceColumns(root),
+                Diagnostics = log.Report(document.RootElement),
             };
         }
     }
 
-    private static string? ReadCulture(JsonElement element, string location) =>
-        element.TryGetProperty("culture", out var culture) switch
+    private static string? ReadCulture(ProfileNode element, string location) =>
+        element.TryGet("culture", out var culture) switch
         {
             false => null,
-            true when culture.ValueKind is JsonValueKind.String => culture.GetString(),
+            true when culture.Kind is JsonValueKind.String => culture.Element.GetString(),
             true => throw new ProfileCompileException([new ProfileError("InvalidParameter", $"{location} must be a culture name such as \"de-DE\", or \"\" for invariant.")]),
         };
 
-    private static bool? ReadStrictDateFormats(JsonElement element, string location) =>
-        element.TryGetProperty("strictDateFormats", out var strict) switch
+    private static bool? ReadStrictDateFormats(ProfileNode element, string location) =>
+        element.TryGet("strictDateFormats", out var strict) switch
         {
             false => null,
-            true when strict.ValueKind is JsonValueKind.True or JsonValueKind.False => strict.GetBoolean(),
+            true when strict.Kind is JsonValueKind.True or JsonValueKind.False => strict.Element.GetBoolean(),
             true => throw new ProfileCompileException([new ProfileError("InvalidParameter", $"{location} must be true or false.")]),
         };
 
-    private static Dictionary<string, SourceReading> ReadSourceReadings(JsonElement root) =>
-        root.TryGetProperty("sources", out var sources) && sources.ValueKind is JsonValueKind.Object
-            ? sources.EnumerateObject()
+    // A side name other than left and right is read as data and never run: the run has only the two sides.
+    private static (string Name, ProfileNode Value)[] Sides(ProfileNode node, string? unknownCode = null)
+    {
+        var members = node.Members(unknownCode).ToArray();
+        foreach (var (name, value) in members.Where(member => SideNames.Contains(member.Name, StringComparer.Ordinal) is false))
+            value.Note(ProfileDiagnosticCodes.UnknownSide, $"is a side named '{name}'. A run reads only left and right, so it is never used.");
+        return members;
+    }
+
+    private static Dictionary<string, SourceReading> ReadSourceReadings(ProfileNode root) =>
+        root.TryGetOfKind("sources", JsonValueKind.Object, "an object", "not written", out var sources)
+            ? Sides(sources)
                 .Select(property => (Side: property.Name, Reading: new SourceReading(
                     ReadCulture(property.Value, $"sources.{property.Name}.culture"),
                     ReadStrictDateFormats(property.Value, $"sources.{property.Name}.strictDateFormats"))))
@@ -84,28 +100,28 @@ internal static class ProfileParser
             : new Dictionary<string, SourceReading>(StringComparer.Ordinal);
 
     // A side that has a columns member declares its columns, even when the list is empty. A side without one declares none.
-    private static ImmutableDictionary<string, IReadOnlyList<string>> ReadSourceColumns(JsonElement root) =>
-        root.TryGetProperty("sources", out var sources) && sources.ValueKind is JsonValueKind.Object
-            ? sources.EnumerateObject()
-                .Where(property => property.Value.ValueKind is JsonValueKind.Object && property.Value.TryGetProperty("columns", out _))
+    private static ImmutableDictionary<string, IReadOnlyList<string>> ReadSourceColumns(ProfileNode root) =>
+        root.TryGetOfKind("sources", JsonValueKind.Object, "an object", "not written", out var sources)
+            ? Sides(sources)
+                .Where(property => property.Value.Kind is JsonValueKind.Object && property.Value.TryGet("columns", out _))
                 .ToImmutableDictionary(
                     property => property.Name,
-                    property => ReadColumns(property.Value.GetProperty("columns"), $"sources.{property.Name}.columns"),
+                    property => ReadColumns(property.Value.Get("columns"), $"sources.{property.Name}.columns"),
                     StringComparer.Ordinal)
             : ImmutableDictionary<string, IReadOnlyList<string>>.Empty.WithComparers(StringComparer.Ordinal);
 
-    private static IReadOnlyList<string> ReadColumns(JsonElement columns, string location) =>
-        columns is { ValueKind: JsonValueKind.Array } && columns.EnumerateArray().All(item => item.ValueKind is JsonValueKind.String)
-            ? [.. columns.EnumerateArray().Select(item => item.GetString() ?? "")]
+    private static IReadOnlyList<string> ReadColumns(ProfileNode columns, string location) =>
+        columns is { Kind: JsonValueKind.Array } && columns.Element.EnumerateArray().All(item => item.ValueKind is JsonValueKind.String)
+            ? [.. columns.Element.EnumerateArray().Select(item => item.GetString() ?? "")]
             : throw new ProfileCompileException([new ProfileError("InvalidParameter", $"{location} must be an array of column names (strings).")]);
 
-    private static IEnumerable<ProfileError> Require(JsonElement element, string name) =>
-        element.TryGetProperty(name, out _) ? [] : [new ProfileError("MissingParameter", $"{name} is required.")];
+    private static IEnumerable<ProfileError> Require(ProfileNode element, string name) =>
+        element.TryGet(name, out _) ? [] : [new ProfileError("MissingParameter", $"{name} is required.")];
 
     // A missing rounding block is ToEven.
-    private static MidpointMode ReadMidpoint(JsonElement root) =>
-        root.TryGetProperty("rounding", out var rounding) && rounding.TryGetProperty("midpoint", out var midpoint)
-            ? midpoint.GetString() switch
+    private static MidpointMode ReadMidpoint(ProfileNode root) =>
+        root.TryGet("rounding", out var rounding) && rounding.TryGet("midpoint", out var midpoint)
+            ? midpoint.Element.GetString() switch
             {
                 "AwayFromZero" => MidpointMode.AwayFromZero,
                 "ToEven" => MidpointMode.ToEven,
@@ -113,24 +129,32 @@ internal static class ProfileParser
             }
             : MidpointMode.ToEven;
 
-    private static IReadOnlyList<FieldDeclaration> ReadFields(JsonElement root) =>
-        [.. root.GetProperty("fields").EnumerateArray().Select(ReadField)];
+    private static IReadOnlyList<FieldDeclaration> ReadFields(ProfileNode root) =>
+        [.. root.Get("fields").Items().Select(ReadField)];
 
-    private static FieldDeclaration ReadField(JsonElement field) => new(
-        field.GetProperty("name").GetString() ?? "",
-        ParseEnum<FieldType>(field.GetProperty("type").GetString(), "type"),
-        ParseEnum<FieldRole>(field.GetProperty("role").GetString(), "role"),
-        field.TryGetProperty("scale", out var scale) ? scale.GetInt32() : 0);
+    private static FieldDeclaration ReadField(ProfileNode field) => new(
+        field.Get("name").Text(),
+        ParseEnum<FieldType>(field.Get("type"), "type"),
+        ParseEnum<FieldRole>(field.Get("role"), "role"),
+        field.TryGet("scale", out var scale) ? scale.Element.GetInt32() : 0);
 
     // The match is case-sensitive. "decimal" is rejected; the name has to be Decimal.
-    private static TEnum ParseEnum<TEnum>(string? text, string name) where TEnum : struct =>
-        Enum.TryParse<TEnum>(text, out var parsed)
-            ? parsed
+    // TryParse also takes a number such as "1", and a comma list such as "Decimal, Text", which it reads as a value. That is
+    // accepted as before, and reported.
+    private static TEnum ParseEnum<TEnum>(ProfileNode node, string name) where TEnum : struct, Enum
+    {
+        var text = node.Element.GetString();
+        var parsed = Enum.TryParse<TEnum>(text, out var value)
+            ? value
             : throw new ProfileCompileException([new ProfileError("InvalidParameter", $"Unknown {name} '{text}'.")]);
+        if (Enum.GetNames<TEnum>().Contains(text, StringComparer.Ordinal) is false)
+            node.Note(ProfileDiagnosticCodes.LenientEnum, $"is '{text}', which the reader accepts as {parsed}. Write the exact member name.");
+        return parsed;
+    }
 
-    private static IReadOnlyDictionary<string, NormalizationSide> ReadNormalization(JsonElement root) =>
-        root.TryGetProperty("normalization", out var normalization) && normalization.ValueKind == JsonValueKind.Object
-            ? normalization.EnumerateObject().ToImmutableDictionary(
+    private static IReadOnlyDictionary<string, NormalizationSide> ReadNormalization(ProfileNode root) =>
+        root.TryGetOfKind("normalization", JsonValueKind.Object, "an object", "not written", out var normalization)
+            ? Sides(normalization, ProfileDiagnosticCodes.UnknownPhase).ToImmutableDictionary(
                 property => property.Name,
                 property => new NormalizationSide(
                     ReadRules(property.Value, "identify"),
@@ -140,26 +164,28 @@ internal static class ProfileParser
                 StringComparer.Ordinal)
             : ImmutableDictionary<string, NormalizationSide>.Empty;
 
-    private static IReadOnlyList<RuleCall> ReadRules(JsonElement side, string phase) =>
-        side.TryGetProperty(phase, out var rules) && rules.ValueKind == JsonValueKind.Array
-            ? [.. rules.EnumerateArray().Select(ReadRule)]
+    private static IReadOnlyList<RuleCall> ReadRules(ProfileNode side, string phase) =>
+        side.TryGetOfKind(phase, JsonValueKind.Array, "a list of rules", "no rules", out var rules)
+            ? [.. rules.Items().Select(ReadRule)]
             : [];
 
     // A null argument is dropped. It is not stored as an empty string.
-    private static RuleCall ReadRule(JsonElement rule)
+    private static RuleCall ReadRule(ProfileNode rule)
     {
-        var arguments = rule.EnumerateObject().Where(property => property.Name is not ("rule" or "when")).ToArray();
+        var arguments = rule.Members().Where(property => property.Name is not ("rule" or "when")).ToArray();
+        foreach (var dropped in arguments.Where(property => property.Value.Kind is JsonValueKind.Null))
+            dropped.Value.Unusable("text, a number, true, false, a list or an object", "not written, so the argument is dropped");
         return new RuleCall(
-            rule.GetProperty("rule").GetString() ?? "",
-            rule.TryGetProperty("when", out var when) ? ReadWhen(when) : null,
-            arguments.Where(property => property.Value.ValueKind is JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False)
-                .ToImmutableDictionary(property => property.Name, property => Scalar(property.Value), StringComparer.Ordinal),
-            arguments.Where(property => property.Value.ValueKind is JsonValueKind.Array)
-                .ToImmutableDictionary(property => property.Name, property => (IReadOnlyList<string>)[.. property.Value.EnumerateArray().Select(item => item.GetString() ?? "")], StringComparer.Ordinal),
-            arguments.Where(property => property.Value.ValueKind is JsonValueKind.Object)
+            rule.Get("rule").Text(),
+            rule.TryGet("when", out var when) ? ReadWhen(when) : null,
+            arguments.Where(property => property.Value.Kind is JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False)
+                .ToImmutableDictionary(property => property.Name, property => Scalar(property.Value.Element), StringComparer.Ordinal),
+            arguments.Where(property => property.Value.Kind is JsonValueKind.Array)
+                .ToImmutableDictionary(property => property.Name, property => (IReadOnlyList<string>)[.. property.Value.Items().Select(item => item.Text())], StringComparer.Ordinal),
+            arguments.Where(property => property.Value.Kind is JsonValueKind.Object)
                 .ToImmutableDictionary(
                     property => property.Name,
-                    property => (IReadOnlyDictionary<string, string>)property.Value.EnumerateObject().ToImmutableDictionary(item => item.Name, item => item.Value.GetString() ?? "", StringComparer.Ordinal),
+                    property => (IReadOnlyDictionary<string, string>)property.Value.Members().ToImmutableDictionary(item => item.Name, item => item.Value.Text(), StringComparer.Ordinal),
                     StringComparer.Ordinal));
     }
 
@@ -173,51 +199,51 @@ internal static class ProfileParser
         _ => "",
     };
 
-    private static WhenClause ReadWhen(JsonElement when) => new(
-        when.GetProperty("field").GetString() ?? "",
-        when.TryGetProperty("equals", out var equals) ? equals.GetString() : null,
-        when.TryGetProperty("notEquals", out var notEquals) ? notEquals.GetString() : null,
-        when.TryGetProperty("in", out var inn) ? [.. inn.EnumerateArray().Select(item => item.GetString() ?? "")] : null);
+    private static WhenClause ReadWhen(ProfileNode when) => new(
+        when.Get("field").Text(),
+        when.TryGet("equals", out var equals) ? equals.TextOrNull() : null,
+        when.TryGet("notEquals", out var notEquals) ? notEquals.TextOrNull() : null,
+        when.TryGet("in", out var inn) ? [.. inn.Items().Select(item => item.Text())] : null);
 
-    private static IReadOnlyList<PathDeclaration> ReadPaths(JsonElement root) =>
-        [.. root.GetProperty("paths").EnumerateArray().Select(ReadPath)];
+    private static IReadOnlyList<PathDeclaration> ReadPaths(ProfileNode root) =>
+        [.. root.Get("paths").Items().Select(ReadPath)];
 
-    private static PathDeclaration ReadPath(JsonElement path) => new(
-        path.GetProperty("id").GetString() ?? "",
+    private static PathDeclaration ReadPath(ProfileNode path) => new(
+        path.Get("id").Text(),
         new RouteDeclaration(
-            path.GetProperty("route").GetProperty("rule").GetString() ?? "",
-            Optional(path.GetProperty("route"), "field"),
-            Optional(path.GetProperty("route"), "equals")),
-        path.TryGetProperty("passes", out var passes) ? [.. passes.EnumerateArray().Select(ReadPass)] : [],
-        path.TryGetProperty("diff", out var diff) ? ReadDiff(diff) : null);
+            path.Get("route").Get("rule").Text(),
+            Optional(path.Get("route"), "field"),
+            Optional(path.Get("route"), "equals")),
+        path.TryGet("passes", out var passes) ? [.. passes.Items().Select(ReadPass)] : [],
+        path.TryGet("diff", out var diff) ? ReadDiff(diff) : null);
 
-    private static PassDeclaration ReadPass(JsonElement pass) => new(
-        pass.GetProperty("id").GetString() ?? "",
-        pass.GetProperty("pass").GetString() ?? "",
+    private static PassDeclaration ReadPass(ProfileNode pass) => new(
+        pass.Get("id").Text(),
+        pass.Get("pass").Text(),
         Strings(pass, "key"),
         Strings(pass, "block"),
         Strings(pass, "conserve"),
         Optional(pass, "many"),
-        pass.TryGetProperty("maxGroupSize", out var size) ? size.GetInt32() : null);
+        pass.TryGet("maxGroupSize", out var size) ? size.Element.GetInt32() : null);
 
-    private static DiffDeclaration ReadDiff(JsonElement diff) => new(
-        diff.TryGetProperty("fields", out var fields)
-            ? fields.EnumerateObject().ToImmutableDictionary(property => property.Name, property => ReadFieldDiff(property.Value), StringComparer.Ordinal)
+    private static DiffDeclaration ReadDiff(ProfileNode diff) => new(
+        diff.TryGet("fields", out var fields)
+            ? fields.Members().ToImmutableDictionary(property => property.Name, property => ReadFieldDiff(property.Value), StringComparer.Ordinal)
             : ImmutableDictionary<string, FieldDiffDeclaration>.Empty);
 
-    private static FieldDiffDeclaration ReadFieldDiff(JsonElement field) => new(
-        field.TryGetProperty("tolerance", out var tolerance) ? ReadTolerance(tolerance) : new ToleranceDeclaration("Exact", null, null, null, null),
+    private static FieldDiffDeclaration ReadFieldDiff(ProfileNode field) => new(
+        field.TryGet("tolerance", out var tolerance) ? ReadTolerance(tolerance) : new ToleranceDeclaration("Exact", null, null, null, null),
         Optional(field, "attributed"),
-        field.TryGetProperty("applicableWhen", out var when) ? ReadWhen(when) : null);
+        field.TryGet("applicableWhen", out var when) ? ReadWhen(when) : null);
 
     // Kind is the first hit among both bounds, absolute, relative, attributed, then days.
     // A days value beside an absolute bound stays stored and does not set the kind.
-    private static ToleranceDeclaration ReadTolerance(JsonElement tolerance)
+    private static ToleranceDeclaration ReadTolerance(ProfileNode tolerance)
     {
         var absolute = DecimalOrNull(tolerance, "absolute");
         var relative = DecimalOrNull(tolerance, "relative");
         var attributed = Optional(tolerance, "attributed");
-        var days = tolerance.TryGetProperty("days", out var daysNode) && daysNode.TryGetInt32(out var parsed) ? parsed : (int?)null;
+        var days = IntOrNull(tolerance, "days", "not written");
         var kind = (absolute, relative, attributed, days) switch
         {
             (not null, not null, _, _) => "AbsoluteOrRelative",
@@ -227,19 +253,39 @@ internal static class ProfileParser
             (_, _, _, not null) => "Days",
             _ => "Exact",
         };
-        return new ToleranceDeclaration(kind, absolute, relative, attributed, tolerance.TryGetProperty("when", out var when) ? ReadWhen(when) : null, days);
+        string[] unused = kind switch
+        {
+            "AbsoluteOrRelative" or "Absolute" or "Relative" => (attributed, days) switch
+            {
+                (not null, not null) => ["attributed", "days"],
+                (not null, null) => ["attributed"],
+                (null, not null) => ["days"],
+                _ => [],
+            },
+            "Attributed" when days is not null => ["days"],
+            _ => [],
+        };
+        foreach (var name in unused)
+            tolerance.Get(name).Note(ProfileDiagnosticCodes.ShadowedMember, $"has no effect: this tolerance is read as {kind}, which does not use it.");
+        return new ToleranceDeclaration(kind, absolute, relative, attributed, tolerance.TryGet("when", out var when) ? ReadWhen(when) : null, days);
     }
 
-    // A non-numeric value is treated as absent, so the kind falls through to whatever remains.
-    private static decimal? DecimalOrNull(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value)
-            ? value.ValueKind switch
+    // A value of another kind is treated as absent, so the kind falls through to whatever remains.
+    private static decimal? DecimalOrNull(ProfileNode element, string name) =>
+        element.TryGet(name, out var value)
+            ? value.Kind switch
             {
-                JsonValueKind.String => StrictDecimal(name, value.GetString()!),
-                JsonValueKind.Number => value.GetDecimal(),
-                _ => null,
+                JsonValueKind.String => StrictDecimal(name, value.Element.GetString()!),
+                JsonValueKind.Number => value.Element.GetDecimal(),
+                _ => NotUsable<decimal>(value, "a number, or text such as \"0.05\""),
             }
             : null;
+
+    private static T? NotUsable<T>(ProfileNode value, string expected) where T : struct
+    {
+        value.Unusable(expected, "not written");
+        return null;
+    }
 
     // Profile JSON is RecDiffy's own format, so a number written as text is read strictly invariant: a sign and a
     // decimal point, nothing else. "0,05" is rejected, not read as 5 (#168, spec v3 §3.5 rule 6).
@@ -249,16 +295,16 @@ internal static class ProfileParser
             : throw new ProfileCompileException([new ProfileError("InvalidParameter", $"{name} \"{text}\" is not an invariant number such as \"0.05\".")]);
 
     // A source with no rowKey stores an empty string, and the run then uses the row ordinal.
-    private static IReadOnlyDictionary<string, string> ReadSourceKeys(JsonElement root) =>
-        root.TryGetProperty("sources", out var sources) && sources.ValueKind is JsonValueKind.Object
-            ? sources.EnumerateObject().ToDictionary(
+    private static IReadOnlyDictionary<string, string> ReadSourceKeys(ProfileNode root) =>
+        root.TryGetOfKind("sources", JsonValueKind.Object, "an object", "not written", out var sources)
+            ? Sides(sources).ToDictionary(
                 property => property.Name,
-                property => property.Value.TryGetProperty("rowKey", out var key) ? key.GetString() ?? "" : "",
+                property => property.Value.TryGet("rowKey", out var key) ? key.Text() : "",
                 StringComparer.Ordinal)
             : new Dictionary<string, string>(StringComparer.Ordinal);
 
-    private static SearchLimits ReadLimits(JsonElement root) =>
-        root.TryGetProperty("limits", out var limits)
+    private static SearchLimits ReadLimits(ProfileNode root) =>
+        root.TryGet("limits", out var limits)
             ? new SearchLimits(
                 IntOr(limits, "maxGroupSize", SearchLimits.Default.MaxGroupSize),
                 IntOr(limits, "maxBlockItems", SearchLimits.Default.MaxBlockItems),
@@ -266,36 +312,58 @@ internal static class ProfileParser
                 IntOr(limits, "maxNodesPerTarget", SearchLimits.Default.MaxNodesPerTarget))
             : SearchLimits.Default;
 
-    private static int IntOr(JsonElement element, string name, int fallback) =>
-        element.TryGetProperty(name, out var value) && value.TryGetInt32(out var parsed) ? parsed : fallback;
+    private static int IntOr(ProfileNode element, string name, int fallback) =>
+        IntOrNull(element, name, "its default") ?? fallback;
 
-    private static IReadOnlyList<string> Strings(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Array
-            ? [.. value.EnumerateArray().Select(item => item.GetString() ?? "")]
+    // TryGetInt32 throws for a value that is not a number. A number that is not a whole number, or is too large, is not an int.
+    private static int? IntOrNull(ProfileNode element, string name, string used) =>
+        element.TryGet(name, out var value) switch
+        {
+            false => null,
+            true when value.Element.TryGetInt32(out var parsed) => parsed,
+            true => NotWhole(value, used),
+        };
+
+    private static int? NotWhole(ProfileNode value, string used)
+    {
+        value.Unusable("a whole number that fits in 32 bits", used);
+        return null;
+    }
+
+    private static IReadOnlyList<string> Strings(ProfileNode element, string name) =>
+        element.TryGetOfKind(name, JsonValueKind.Array, "a list of text", "an empty list", out var value)
+            ? [.. value.Items().Select(item => item.Text())]
             : [];
 
-    private static IReadOnlyDictionary<string, ConsolidationSide> ReadConsolidation(JsonElement root) =>
-        root.TryGetProperty("consolidation", out var node) && node.ValueKind == JsonValueKind.Object
-            ? node.EnumerateObject().ToImmutableDictionary(property => property.Name, property => ReadConsolidationSide(property.Value), StringComparer.Ordinal)
+    private static IReadOnlyDictionary<string, ConsolidationSide> ReadConsolidation(ProfileNode root) =>
+        root.TryGetOfKind("consolidation", JsonValueKind.Object, "an object", "not written", out var node)
+            ? Sides(node).ToImmutableDictionary(property => property.Name, property => ReadConsolidationSide(property.Value), StringComparer.Ordinal)
             : ImmutableDictionary<string, ConsolidationSide>.Empty;
 
     // corrTarget wins when both names are present. The default, when neither is present, is CANC.
-    private static ConsolidationSide ReadConsolidationSide(JsonElement side) => new(
-        side.TryGetProperty("lifecycle", out var lifecycle)
-            ? new LifecyclePlan(
-                Optional(lifecycle, "action") ?? "EventAction",
-                Optional(lifecycle, "target") ?? "EventTarget",
-                Optional(lifecycle, "scope") ?? "Counterparty",
-                Optional(lifecycle, "corrTarget") ?? Optional(lifecycle, "corrPointsAt") ?? "CANC")
-            : null,
-        side.TryGetProperty("packages", out var packages) && packages.ValueKind == JsonValueKind.Array
-            ? [.. packages.EnumerateArray().Select(ReadPackage)]
+    private static ConsolidationSide ReadConsolidationSide(ProfileNode side) => new(
+        side.TryGet("lifecycle", out var lifecycle) ? ReadLifecycle(lifecycle) : null,
+        side.TryGetOfKind("packages", JsonValueKind.Array, "a list of packages", "no packages", out var packages)
+            ? [.. packages.Items().Select(ReadPackage)]
             : []);
 
-    private static PackagePlan ReadPackage(JsonElement package)
+    private static LifecyclePlan ReadLifecycle(ProfileNode lifecycle)
     {
-        var aggregate = package.TryGetProperty("aggregate", out var fields) && fields.ValueKind == JsonValueKind.Object
-            ? fields.EnumerateObject().Select(property => ReadAggregate(property.Name, property.Value.GetString() ?? "")).ToArray()
+        var corrTarget = Optional(lifecycle, "corrTarget");
+        var corrPointsAt = Optional(lifecycle, "corrPointsAt");
+        if (corrTarget is not null && lifecycle.TryGet("corrPointsAt", out var shadowed))
+            shadowed.Note(ProfileDiagnosticCodes.ShadowedMember, "has no effect: corrTarget beside it takes precedence.");
+        return new LifecyclePlan(
+            Optional(lifecycle, "action") ?? "EventAction",
+            Optional(lifecycle, "target") ?? "EventTarget",
+            Optional(lifecycle, "scope") ?? "Counterparty",
+            corrTarget ?? corrPointsAt ?? "CANC");
+    }
+
+    private static PackagePlan ReadPackage(ProfileNode package)
+    {
+        var aggregate = package.TryGetOfKind("aggregate", JsonValueKind.Object, "an object", "no aggregators", out var fields)
+            ? fields.Members().Select(property => ReadAggregate(property.Name, property.Value.Text())).ToArray()
             : [];
         return new PackagePlan(
             Optional(package, "link") ?? "Parent_Link_ID",
@@ -322,6 +390,17 @@ internal static class ProfileParser
     }
 
     // Only a JSON string counts. A number in that slot is absent.
-    private static string? Optional(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    private static string? Optional(ProfileNode element, string name) =>
+        element.TryGet(name, out var value) switch
+        {
+            false => null,
+            true when value.Kind is JsonValueKind.String => value.Element.GetString(),
+            true => NotText(value),
+        };
+
+    private static string? NotText(ProfileNode value)
+    {
+        value.Unusable("text", "not written");
+        return null;
+    }
 }

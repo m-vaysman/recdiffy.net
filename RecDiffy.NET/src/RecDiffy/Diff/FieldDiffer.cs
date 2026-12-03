@@ -32,27 +32,63 @@ internal sealed class DiffPlan
 
 internal sealed record DiffStep(FieldDeclaration Field, ToleranceDeclaration? Tolerance, string? Attribution, IAttribution? Formula, WhenClause? ApplicableWhen);
 
+// What comparing one pair found: the differences, the compared fields that are not plain agreements, and how many fields were measured.
+internal readonly record struct Examination(FieldDiff[] Diffs, ImmutableArray<FieldEvidence> Evidence, int Measured);
+
 internal static class FieldDiffer
 {
     private static readonly DecimalComparer Numbers = default;
     private static readonly DateComparer Dates = default;
 
+    public static FieldDiff[] Compare(RowContext left, RowContext right, DiffPlan plan) => Examine(left, right, plan, false).Diffs;
+
     // The scan calls Measure, not Finish. Finishing an attribution here would read unmeasured sibling scores as NotCompared.
-    public static FieldDiff[] Compare(RowContext left, RowContext right, DiffPlan plan)
+    // When every field agrees, nothing is allocated unless a field is empty on both sides or skipped by its condition.
+    public static Examination Examine(RowContext left, RowContext right, DiffPlan plan) => Examine(left, right, plan, true);
+
+    // Without collectEvidence the scan allocates nothing for a pair that agrees, whatever its fields' conditions say.
+    private static Examination Examine(RowContext left, RowContext right, DiffPlan plan, bool collectEvidence)
     {
+        List<FieldEvidence>? evidence = null;
+        var measured = 0;
         for (var index = 0; index < plan.Steps.Length; index++)
         {
-            if (Measure(plan.Steps[index], left, right, plan.Midpoint).Outcome is not FieldOutcome.Exact and not FieldOutcome.NotCompared)
-                return Materialize(left, right, plan);
+            var score = Measure(plan.Steps[index], left, right, plan.Midpoint);
+            if (score.Outcome is not FieldOutcome.Exact and not FieldOutcome.NotCompared)
+                return Materialize(left, right, plan, collectEvidence);
+            if (collectEvidence is false)
+                continue;
+            if (score.Basis is ScoreBasis.Skipped)
+            {
+                (evidence ??= []).Add(Evidence(plan.Steps[index], score, left, right));
+                continue;
+            }
+
+            measured++;
+            if (score.Basis is ScoreBasis.BothEmpty)
+                (evidence ??= []).Add(Evidence(plan.Steps[index], score, left, right));
         }
 
-        return Array.Empty<FieldDiff>();
+        return new Examination(Array.Empty<FieldDiff>(), evidence is null ? [] : [.. evidence], measured);
+    }
+
+    private static FieldEvidence Evidence(DiffStep step, FieldScore score, RowContext left, RowContext right)
+    {
+        var leftReason = left.EmptyReasonOf(step.Field.Name);
+        var rightReason = right.EmptyReasonOf(step.Field.Name);
+        var state = score.Basis switch
+        {
+            ScoreBasis.Skipped => EvidenceState.SkippedByCondition,
+            _ when leftReason is EmptyReason.BlankInSource && rightReason is EmptyReason.BlankInSource => EvidenceState.BlankOnBoth,
+            _ => EvidenceState.UnknownOnBoth,
+        };
+        return new FieldEvidence(new FieldId(step.Field.Name), state, leftReason, rightReason);
     }
 
     // Every score is measured before any attribution is finished, so the field declaration order never lets a root be
     // read unmeasured (NotCompared). A Finished attribution is finished last, from its roots' finished outcomes: an
     // attributed root counts with the outcome its own attribution gives it (spec v3 §6, §7.4, §10.1; #218).
-    private static FieldDiff[] Materialize(RowContext left, RowContext right, DiffPlan plan)
+    private static Examination Materialize(RowContext left, RowContext right, DiffPlan plan, bool collectEvidence)
     {
         var scores = new FieldScore[plan.Steps.Length];
         var measured = new FieldOutcome[plan.Steps.Length];
@@ -77,12 +113,20 @@ internal static class FieldDiffer
         }
 
         var diffs = new List<FieldDiff>();
+        List<FieldEvidence>? evidence = null;
+        var measuredCount = 0;
         for (var index = 0; index < plan.Steps.Length; index++)
         {
-            if (outcomes[index] is FieldOutcome.Exact or FieldOutcome.NotCompared)
-                continue;
             var step = plan.Steps[index];
             var score = scores[index];
+            measuredCount += score.Basis is ScoreBasis.Skipped ? 0 : 1;
+            if (outcomes[index] is FieldOutcome.Exact or FieldOutcome.NotCompared)
+            {
+                if (collectEvidence && Unremarked(step, score, outcomes[index], new RootOutcomes(plan.Steps, outcomes), plan, left, right) is { } remark)
+                    (evidence ??= []).Add(remark);
+                continue;
+            }
+
             diffs.Add(new FieldDiff(
                 new FieldId(step.Field.Name),
                 outcomes[index],
@@ -94,8 +138,21 @@ internal static class FieldDiffer
                 Roots(step, score, new RootOutcomes(plan.Steps, outcomes), plan, left, right)));
         }
 
-        return [.. diffs];
+        return new Examination([.. diffs], evidence is null ? [] : [.. evidence], measuredCount);
     }
+
+    // A field that is not among the differences and is not a plain agreement: skipped, empty on both sides, or explained away.
+    private static FieldEvidence? Unremarked(DiffStep step, FieldScore score, FieldOutcome outcome, RootOutcomes roots, DiffPlan plan, RowContext left, RowContext right) =>
+        score.Basis is ScoreBasis.Skipped or ScoreBasis.BothEmpty
+            ? Evidence(step, score, left, right)
+            : score.Outcome is not FieldOutcome.Exact and not FieldOutcome.NotCompared
+                ? Evidence(step, score, left, right) with
+                {
+                    State = EvidenceState.Explained,
+                    Attribution = new AttributionId(step.Attribution ?? ""),
+                    AttributedTo = Roots(step, score, roots, plan, left, right),
+                }
+                : null;
 
     // A value on one side only has no difference to measure, so its delta has no kind.
     private static DeltaKind DeltaOf(DiffStep step, RowContext left, RowContext right) =>
@@ -124,11 +181,11 @@ internal static class FieldDiffer
     private static FieldScore Measure(DiffStep step, RowContext left, RowContext right, MidpointMode midpoint)
     {
         if (step.ApplicableWhen is not null && WhenMatcher.Holds(step.ApplicableWhen, left) is false && WhenMatcher.Holds(step.ApplicableWhen, right) is false)
-            return new FieldScore(FieldOutcome.NotCompared, 0m, 0);
+            return new FieldScore(FieldOutcome.NotCompared, 0m, 0, ScoreBasis.Skipped);
         var missingLeft = left.IsNull(step.Field.Name);
         var missingRight = right.IsNull(step.Field.Name);
         if (missingLeft && missingRight)
-            return new FieldScore(FieldOutcome.Exact, 0m, 0);
+            return new FieldScore(FieldOutcome.Exact, 0m, 0, ScoreBasis.BothEmpty);
         if (missingLeft || missingRight)
             return new FieldScore(FieldOutcome.Break, 0m, 0);
         if (left.Values[step.Field.Name].Type != step.Field.Type || right.Values[step.Field.Name].Type != step.Field.Type)
@@ -201,9 +258,16 @@ internal static class FieldDiffer
     // A null cell is reported as text, whatever type the field has.
     private static CanonicalValue Value(RowContext row, string field) => row.Values.TryGetValue(field, out var cell) && !cell.IsNull
         ? new CanonicalValue(cell.Type, false, cell.Number, cell.Date, cell.Interned, row.Display(field))
-        : new CanonicalValue(FieldType.Text, true, 0m, default, 0);
+        : new CanonicalValue(FieldType.Text, true, 0m, default, 0) { Reason = row.EmptyReasonOf(field) };
 
     private static decimal Abs(decimal value) => value < 0m ? -value : value;
 
-    private readonly record struct FieldScore(FieldOutcome Outcome, decimal Number, int Days);
+    private readonly record struct FieldScore(FieldOutcome Outcome, decimal Number, int Days, ScoreBasis Basis = ScoreBasis.Measured);
+
+    private enum ScoreBasis
+    {
+        Measured,
+        BothEmpty,
+        Skipped,
+    }
 }
