@@ -1,11 +1,11 @@
-# Verified Reference Examples (v2.1)
+# Verified Reference Examples (v2.2)
 
-All C# examples below compile standalone under `<Nullable>enable</Nullable>` with zero null-forgiving operators (`!`), zero third-party DI packages, strict invariant enforcement, and zero repo coupling.
+The C# below uses `<Nullable>enable</Nullable>`, no null-forgiving operators (`!`), and no third-party DI packages. Some examples name supporting types they do not show (for example `Money`); Section 6 is an excerpt of a shipped class.
 
-## 1. Felleisen Architect Skeleton + True Compile-Time Exhaustive `Match`
+## 1. Closed Union with True Compile-Time Exhaustive `Match`
 
 ```csharp
-// Contracts/RolloverContracts.cs (Read-only to Implementer)
+// Contracts/RolloverContracts.cs
 public sealed record RolloverInput(
     DateOnly CurrentMaturity,
     int RollDays,
@@ -37,9 +37,10 @@ public abstract record RolloverOutcome
     }
 }
 
-// Contracts/IRolloverCalculator.cs (Read-only to Implementer)
-// Use an interface only when polymorphic variation or DI substitution is needed;
-// otherwise expose a pure static class with the same XML <summary>.
+// Contracts/IRolloverCalculator.cs
+// Shown as the given contract the template below refers to. Per SKILL.md Section 2, pure logic like this
+// is normally a static method; an interface needs an I/O boundary, a volatile dependency, or real
+// polymorphic variation.
 public interface IRolloverCalculator
 {
     /// <summary>
@@ -47,73 +48,18 @@ public interface IRolloverCalculator
     /// </summary>
     RolloverOutcome Calculate(RolloverInput input);
 }
-
-// Core/RolloverCalculator.cs (Implementer's ONLY writable implementation file)
-public sealed class RolloverCalculator : IRolloverCalculator
-{
-    /// <summary>
-    /// Computes the next maturity date and rollover fee, or rejects non-positive roll windows.
-    /// </summary>
-    public RolloverOutcome Calculate(RolloverInput input)
-    {
-        ArgumentNullException.ThrowIfNull(input);
-        throw new NotImplementedException();
-    }
-}
-
-// AcceptanceTests/RolloverContractTests.cs (Read-only to Implementer)
-public sealed class RolloverContractTests
-{
-    private readonly IRolloverCalculator _sut = new RolloverCalculator();
-
-    [Fact]
-    public void PositiveRollDays_ReturnsRolledWithComputedFee()
-    {
-        var input = new RolloverInput(
-            new DateOnly(2026, 12, 1),
-            RollDays: 30,
-            Money.Usd(100_000m),
-            BasisPoints.Create(25));
-
-        var outcome = _sut.Calculate(input);
-
-        var rolled = Assert.IsType<RolloverOutcome.Rolled>(outcome);
-        Assert.Equal(new DateOnly(2026, 12, 31), rolled.NewMaturity);
-        Assert.Equal(Money.Usd(250m), rolled.Fee);
-    }
-
-    [Fact]
-    public void NonPositiveRollDays_ReturnsRejected()
-    {
-        var input = new RolloverInput(
-            new DateOnly(2026, 12, 1),
-            RollDays: 0,
-            Money.Usd(100_000m),
-            BasisPoints.Create(25));
-
-        Assert.IsType<RolloverOutcome.Rejected>(_sut.Calculate(input));
-    }
-}
 ```
 
-### Architect `WRITE_SETS` Handoff Table
+### `CONTRACT_BLOCKED` Escalation Template
 
-```markdown
-### WRITE_SETS
-| Implementer | Allowed Implementation File(s) | Allowed New Unit Test File | Read-Only Dependencies |
-|---|---|---|---|
-| Agent A (Core) | `src/Core/RolloverCalculator.cs` | `tests/Unit/RolloverCalculatorTests.cs` | `Contracts/RolloverContracts.cs`, `Contracts/IRolloverCalculator.cs` |
-| Agent B (Store) | `src/Infra/PostgresRolloverStore.cs` | `tests/Integration/PostgresRolloverStoreTests.cs` | `Contracts/IRolloverStore.cs`, `db/migrations/042_rollover.sql` |
-```
-
-### Implementer `CONTRACT_BLOCKED` Escalation Template
+For a contract you were given and may not change. Here `RolloverInput`, `IRolloverCalculator` and `RolloverContractTests` arrived with the ticket; you did not write them.
 
 ```text
 CONTRACT_BLOCKED:
 - Symbol: Contracts/IRolloverCalculator.cs -> IRolloverCalculator.Calculate(RolloverInput)
 - Blocker: Spec Section 4.1 requires holiday-calendar adjustment for maturity dates, but RolloverInput does not supply an IHolidayCalendar or resolved business-day table, and core logic cannot perform I/O.
 - Smallest contract change needed: Add `IReadOnlySet<DateOnly> Holidays` to `RolloverInput` (fetched by the caller at the edge) and update `RolloverContractTests` accordingly.
-- Code edited: None.
+- Already on the branch: nothing (no workaround edits).
 ```
 
 ## 2. Validated Value Objects (`Isin`, `BasisPoints`, `RetryBudget`)
@@ -313,10 +259,12 @@ public static class FeeCalculator
 - Siblings fixed: BatchFeeCalculator.ComputeRow (copies kept separate per rules).
 - Copies examined and ruled out: AdjustmentCalculator.Compute (credits are intentionally negative).
 - Caller double-corrections removed: Removed Math.Max(0m, ...) clamp in SettlementExporter.BuildLine.
+- Docs: none affected.
 - Regression assertions changed: FeeCalculatorTests.RebateExceedsGross (-5.00m -> 0.00m). Acceptance tests untouched.
+- Expected values: from Spec Section 3.2 (floor at 0.00).
 - Database impact: None.
 - Cross-PR impact: None.
-- Tests run: Unit + Integration suites (0 skipped).
+- Tests run: `dotnet test Solution.sln -c Release`, unit + integration (0 skipped).
 - Defects found: None.
 ```
 
@@ -324,6 +272,8 @@ public static class FeeCalculator
 ```text
 - Ticket type: EXTEND
 - New files: src/Web/Services/AuditedNoticeSender.cs, tests/Unit/AuditedNoticeSenderTests.cs
+- Additive edits to shipped types: none (the registrations below use an existing seam).
+- Docs: README.md ("Notices" section) updated.
 - Registrations changed:
   - src/Web/Program.cs: wrapped INoticeSender with AuditedNoticeSender
   - src/Worker/Program.cs: wrapped INoticeSender with AuditedNoticeSender
@@ -331,8 +281,9 @@ public static class FeeCalculator
   - src/Terminal/TerminalComposition.cs (offline mode): no audit sink in offline mode per ticket
 - Linked .csproj entries added: src/Worker/Worker.csproj (<Compile Include="..\Web\Services\AuditedNoticeSender.cs" Link="..." />)
 - Composition test: NoticeCompositionTests.Container_Executes_Audit_Outside_Core passes.
+- Expected values of new tests: worked by hand from the ticket's two scenarios.
 - Cross-PR impact: None.
-- Tests run: Unit + Integration + Terminal suites (0 skipped).
+- Tests run: `dotnet test Solution.sln -c Release`, unit + integration + terminal (0 skipped).
 - Defects found: None.
 ```
 
@@ -341,8 +292,68 @@ public static class FeeCalculator
 - Ticket type: CHANGE
 - Missing seam justification: OrderWorkflow directly instantiates `new SmtpNoticeSender()`, leaving no external seam to inject audit logging.
 - Authorized types modified: src/Core/OrderWorkflow.cs (injected INoticeSender via constructor).
+- Registrations changed: none (INoticeSender is already registered in src/Web/Program.cs and src/Worker/Program.cs).
+- Composition test: OrderWorkflowCompositionTests.Container_Resolves_OrderWorkflow_With_Sender passes.
+- Docs: none affected.
 - Assertions changed: OrderWorkflowTests.Ctor_RequiresSender updated for new constructor parameter. Acceptance tests untouched.
+- Expected values of new tests: worked by hand.
+- Extract-only moves: none. Deviations from approved design: none.
 - Cross-PR impact: None.
-- Tests run: Unit + Integration suites (0 skipped).
+- Tests run: `dotnet test Solution.sln -c Release`, unit + integration (0 skipped).
 - Defects found: None.
+```
+
+## 6. Additive Edit vs. `CHANGE` (v2.2)
+
+Ticket: "support partial principal paydowns". No seam fits, so the shipped `FixedRateBond` gets an additive edit: a new overload, a new property, and one guard. The new logic lives in a new file.
+
+```csharp
+public sealed class FixedRateBond
+{
+    // Shipped constructor: untouched.
+    public FixedRateBond(decimal faceAmount, decimal annualRate, DateOnly issueDate, DayCountConvention convention)
+    { /* ... as shipped ... */ }
+
+    // ADDED: a new overload that no existing call site binds to; it validates and stores the new input.
+    public FixedRateBond(decimal faceAmount, decimal annualRate, DateOnly issueDate, DayCountConvention convention,
+        IReadOnlyList<Paydown> paydowns)
+        : this(faceAmount, annualRate, issueDate, convention)
+    {
+        ArgumentNullException.ThrowIfNull(paydowns);
+        if (paydowns.Any(p => p.Amount <= 0m || p.Date <= issueDate))
+        {
+            throw new ArgumentOutOfRangeException(nameof(paydowns));
+        }
+
+        Paydowns = [.. paydowns.OrderBy(p => p.Date)];
+    }
+
+    // ADDED: a new property; empty unless the new overload was used.
+    public ImmutableArray<Paydown> Paydowns { get; } = [];
+
+    public decimal AccruedInterest(DateOnly settlement)
+    {
+        DateOnly periodStart = PeriodStartFor(settlement);                                           // shipped
+        if (!Paydowns.IsEmpty) return PaydownAccrual.Interest(this, periodStart, settlement);        // ADDED: the one guard
+        return FaceAmount * AnnualRate * DayCount.YearFraction(periodStart, settlement, Convention); // shipped
+    }
+}
+```
+
+Why it qualifies: the guard tests only the new input (`Paydowns`), sits after the shipped statement whose result it reuses, and no shipped line changed. `PaydownAccrual.Interest` calls the shipped `DayCount.YearFraction` and repeats no shipped loop or validation rule. PR description: `Additive edits to shipped types: FixedRateBond (new constructor overload, Paydowns property, one guard in AccruedInterest)`.
+
+Three edits that are **not** additive. Each stops with `The seam is missing.` unless noted:
+
+```csharp
+// 1. A guard on a value callers could already pass. It changes existing behavior, so it is not new input.
+//    If main is wrong today, this is a DEFECT with its four proofs (SKILL.md Sections 1 and 3); otherwise it needs a CHANGE.
+if (IssueDate.Day > 28) return MonthEndSchedule.CouponDates(this);
+
+// 2. New code that repeats a shipped loop with a variation. A later "rate steps" ticket would have to copy the
+//    piece-splitting loop inside PaydownAccrual.Interest. That needs an extract-only move, which needs a CHANGE or
+//    CONSOLIDATE ticket or the owner's approval (SKILL.md Section 2).
+if (!RateSteps.IsEmpty) return RateStepAccrual.Interest(this, periodStart, settlement);   // contains a second copy of the loop
+
+// 3. A new leaf on a closed union. Match gains a required parameter, so every override and every caller is rewritten.
+public sealed record Deferred(DateOnly Until) : RolloverOutcome { /* ... */ }   // nested inside RolloverOutcome
 ```
