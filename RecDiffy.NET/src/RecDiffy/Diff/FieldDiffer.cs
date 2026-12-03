@@ -11,12 +11,33 @@ internal sealed class DiffPlan
 
     public required MidpointMode Midpoint { get; init; }
 
+    // Resolved once per run from the profile's format version. Version 1 reads a field as it always has.
+    public bool Evidenced { get; init; }
+
+    // Version 2, per entry: what members that disagree on a text hold, on each side.
+    public IReadOnlyDictionary<string, string[]>? LeftReadings { get; init; }
+
+    public IReadOnlyDictionary<string, string[]>? RightReadings { get; init; }
+
+    public DiffPlan ForEntry(DiffStep[] steps, IReadOnlyDictionary<string, string[]>? left, IReadOnlyDictionary<string, string[]>? right) => new()
+    {
+        Steps = steps,
+        Midpoint = Midpoint,
+        Evidenced = Evidenced,
+        LeftReadings = left,
+        RightReadings = right,
+    };
+
     public static DiffPlan From(PathDeclaration path, IReadOnlyList<FieldDeclaration> fields, MidpointMode midpoint) =>
         From(path, fields, midpoint, AttributionRegistry.Empty);
 
-    public static DiffPlan From(PathDeclaration path, IReadOnlyList<FieldDeclaration> fields, MidpointMode midpoint, AttributionRegistry attributions) => new()
+    public static DiffPlan From(PathDeclaration path, IReadOnlyList<FieldDeclaration> fields, MidpointMode midpoint, AttributionRegistry attributions) =>
+        From(path, fields, midpoint, attributions, false);
+
+    public static DiffPlan From(PathDeclaration path, IReadOnlyList<FieldDeclaration> fields, MidpointMode midpoint, AttributionRegistry attributions, bool evidenced) => new()
     {
         Midpoint = midpoint,
+        Evidenced = evidenced,
         Steps = [.. fields
             .Where(field => field.Role is FieldRole.Key or FieldRole.Economic)
             .Select(field => Step(field, path, attributions))],
@@ -26,16 +47,20 @@ internal sealed class DiffPlan
     {
         var declared = path.Diff?.Fields.TryGetValue(field.Name, out var diff) == true ? diff : null;
         var attribution = declared?.Attributed ?? declared?.Tolerance.Attributed;
-        return new DiffStep(field, declared?.Tolerance, attribution, attributions.Find(attribution), declared?.ApplicableWhen);
+        return new DiffStep(field, declared?.Tolerance, attribution, attributions.Find(attribution), declared?.ApplicableWhen, Combine: declared?.Combine);
     }
 }
 
-internal sealed record DiffStep(FieldDeclaration Field, ToleranceDeclaration? Tolerance, string? Attribution, IAttribution? Formula, WhenClause? ApplicableWhen);
+internal sealed record DiffStep(FieldDeclaration Field, ToleranceDeclaration? Tolerance, string? Attribution, IAttribution? Formula, WhenClause? ApplicableWhen, bool ByConstruction = false, bool NotCombined = false, string? Combine = null);
 
 // What comparing one pair found: the differences, the compared fields that are not plain agreements, and how many fields were measured.
-internal readonly record struct Examination(FieldDiff[] Diffs, ImmutableArray<FieldEvidence> Evidence, int Measured);
+internal readonly record struct Examination(FieldDiff[] Diffs, ImmutableArray<FieldEvidence> Evidence, int Measured)
+{
+    // Version 2: the measured fields that are not equal by construction. Those the committing pass matched on establish identity and are no comparison.
+    public int Substantive { get; init; }
+}
 
-internal static class FieldDiffer
+internal static partial class FieldDiffer
 {
     private static readonly DecimalComparer Numbers = default;
     private static readonly DateComparer Dates = default;
@@ -46,8 +71,12 @@ internal static class FieldDiffer
     // When every field agrees, nothing is allocated unless a field is empty on both sides or skipped by its condition.
     public static Examination Examine(RowContext left, RowContext right, DiffPlan plan) => Examine(left, right, plan, true);
 
+    // The plan decides once per call which scan runs. A version 1 plan runs the scan below, which reads a field as it always has.
+    private static Examination Examine(RowContext left, RowContext right, DiffPlan plan, bool collectEvidence) =>
+        plan.Evidenced ? ExamineEvidence(left, right, plan, collectEvidence) : ExamineExact(left, right, plan, collectEvidence);
+
     // Without collectEvidence the scan allocates nothing for a pair that agrees, whatever its fields' conditions say.
-    private static Examination Examine(RowContext left, RowContext right, DiffPlan plan, bool collectEvidence)
+    private static Examination ExamineExact(RowContext left, RowContext right, DiffPlan plan, bool collectEvidence)
     {
         List<FieldEvidence>? evidence = null;
         var measured = 0;
@@ -72,6 +101,34 @@ internal static class FieldDiffer
         return new Examination(Array.Empty<FieldDiff>(), evidence is null ? [] : [.. evidence], measured);
     }
 
+    // Version 2: the scan also counts the fields that are not equal by construction, and leaves out the fields not combined.
+    private static Examination ExamineEvidence(RowContext left, RowContext right, DiffPlan plan, bool collectEvidence)
+    {
+        List<FieldEvidence>? evidence = null;
+        var measured = 0;
+        var substantive = 0;
+        for (var index = 0; index < plan.Steps.Length; index++)
+        {
+            var score = MeasureEvidence(plan.Steps[index], left, right, plan);
+            if (score.Outcome is not FieldOutcome.Exact and not FieldOutcome.NotCompared)
+                return Materialize(left, right, plan, collectEvidence);
+            if (collectEvidence is false)
+                continue;
+            if (score.Basis is ScoreBasis.Skipped or ScoreBasis.NotCombined)
+            {
+                (evidence ??= []).Add(Evidence(plan.Steps[index], score, left, right));
+                continue;
+            }
+
+            measured++;
+            substantive += plan.Steps[index].ByConstruction ? 0 : 1;
+            if (score.Basis is ScoreBasis.BothEmpty)
+                (evidence ??= []).Add(Evidence(plan.Steps[index], score, left, right));
+        }
+
+        return new Examination(Array.Empty<FieldDiff>(), evidence is null ? [] : [.. evidence], measured) { Substantive = substantive };
+    }
+
     private static FieldEvidence Evidence(DiffStep step, FieldScore score, RowContext left, RowContext right)
     {
         var leftReason = left.EmptyReasonOf(step.Field.Name);
@@ -79,6 +136,7 @@ internal static class FieldDiffer
         var state = score.Basis switch
         {
             ScoreBasis.Skipped => EvidenceState.SkippedByCondition,
+            ScoreBasis.NotCombined => EvidenceState.NotCombined,
             _ when leftReason is EmptyReason.BlankInSource && rightReason is EmptyReason.BlankInSource => EvidenceState.BlankOnBoth,
             _ => EvidenceState.UnknownOnBoth,
         };
@@ -94,7 +152,7 @@ internal static class FieldDiffer
         var measured = new FieldOutcome[plan.Steps.Length];
         for (var index = 0; index < plan.Steps.Length; index++)
         {
-            scores[index] = Measure(plan.Steps[index], left, right, plan.Midpoint);
+            scores[index] = plan.Evidenced ? MeasureEvidence(plan.Steps[index], left, right, plan) : Measure(plan.Steps[index], left, right, plan.Midpoint);
             measured[index] = scores[index].Outcome;
         }
 
@@ -115,11 +173,13 @@ internal static class FieldDiffer
         var diffs = new List<FieldDiff>();
         List<FieldEvidence>? evidence = null;
         var measuredCount = 0;
+        var substantive = 0;
         for (var index = 0; index < plan.Steps.Length; index++)
         {
             var step = plan.Steps[index];
             var score = scores[index];
-            measuredCount += score.Basis is ScoreBasis.Skipped ? 0 : 1;
+            measuredCount += score.Basis is ScoreBasis.Skipped or ScoreBasis.NotCombined ? 0 : 1;
+            substantive += score.Basis is ScoreBasis.Skipped or ScoreBasis.NotCombined || step.ByConstruction ? 0 : 1;
             if (outcomes[index] is FieldOutcome.Exact or FieldOutcome.NotCompared)
             {
                 if (collectEvidence && Unremarked(step, score, outcomes[index], new RootOutcomes(plan.Steps, outcomes), plan, left, right) is { } remark)
@@ -132,18 +192,21 @@ internal static class FieldDiffer
                 outcomes[index],
                 Value(left, step.Field.Name),
                 Value(right, step.Field.Name),
-                new Delta(DeltaOf(step, left, right), score.Number, score.Days),
+                CauseOf(score.Basis) is UnresolvedCause.EmptyValue ? new Delta(DeltaKind.None, 0m, 0) : new Delta(DeltaOf(step, left, right), score.Number, score.Days),
                 new ToleranceId(step.Tolerance?.Kind ?? "Exact"),
                 new AttributionId(step.Attribution ?? ""),
-                Roots(step, score, new RootOutcomes(plan.Steps, outcomes), plan, left, right)));
+                Roots(step, score, new RootOutcomes(plan.Steps, outcomes), plan, left, right))
+            {
+                Cause = CauseOf(score.Basis),
+            });
         }
 
-        return new Examination([.. diffs], evidence is null ? [] : [.. evidence], measuredCount);
+        return new Examination([.. diffs], evidence is null ? [] : [.. evidence], measuredCount) { Substantive = substantive };
     }
 
     // A field that is not among the differences and is not a plain agreement: skipped, empty on both sides, or explained away.
     private static FieldEvidence? Unremarked(DiffStep step, FieldScore score, FieldOutcome outcome, RootOutcomes roots, DiffPlan plan, RowContext left, RowContext right) =>
-        score.Basis is ScoreBasis.Skipped or ScoreBasis.BothEmpty
+        score.Basis is ScoreBasis.Skipped or ScoreBasis.NotCombined or ScoreBasis.BothEmpty
             ? Evidence(step, score, left, right)
             : score.Outcome is not FieldOutcome.Exact and not FieldOutcome.NotCompared
                 ? Evidence(step, score, left, right) with
@@ -162,7 +225,7 @@ internal static class FieldDiffer
 
     // roots holds the outcome each root field counts with.
     private static FieldOutcome Finish(DiffStep step, FieldScore score, RootOutcomes roots, DiffPlan plan, RowContext left, RowContext right) =>
-        score.Outcome is FieldOutcome.Exact or FieldOutcome.NotCompared
+        score.Outcome is FieldOutcome.Exact or FieldOutcome.NotCompared or FieldOutcome.Unresolved
             ? score.Outcome
             : step.Formula switch
             {
@@ -269,5 +332,9 @@ internal static class FieldDiffer
         Measured,
         BothEmpty,
         Skipped,
+        NotCombined,
+        EmptyValue,
+        ApplicabilityUnknown,
+        ToleranceUnknown,
     }
 }

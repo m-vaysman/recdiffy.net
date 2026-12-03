@@ -57,6 +57,8 @@ public enum EmptyReason : byte
     IncompleteSum,
     Overflow,
     ColumnAbsent,
+    /// <summary>Profile format version 2: a rule's <c>when</c> condition was unknown for the row, because its subject is blank or unknown, so the rule did not run and the field it writes is unknown.</summary>
+    ConditionUnknown,
 }
 
 public readonly record struct CanonicalCell(FieldType Type, bool IsNull, decimal Number, DateOnly Date, int Interned, string? Text)

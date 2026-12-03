@@ -109,7 +109,7 @@ internal static class ThirteenFReconciler
     {
         var prior = match.Left[0];
         var current = match.Right[0];
-        var status = match.Outcome is FieldOutcome.Break
+        var status = match.Outcome is FieldOutcome.Break or FieldOutcome.Unresolved
             ? HoldingStatus.Changed
             : HoldingStatus.Unchanged;
 

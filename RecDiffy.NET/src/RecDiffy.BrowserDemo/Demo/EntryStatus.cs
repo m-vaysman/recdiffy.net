@@ -6,7 +6,7 @@ namespace RecDiffy.BrowserDemo.Demo;
 public static class EntryStatus
 {
     public static IReadOnlyList<string> Order { get; } =
-        ["Break", "LeftOnly", "RightOnly", "Ambiguous", "SearchIncomplete", "WithinTolerance", "Matched", "Exact"];
+        ["Break", "Unresolved", "LeftOnly", "RightOnly", "Ambiguous", "SearchIncomplete", "WithinTolerance", "Matched", "NothingCompared", "Exact"];
 
     public static string Of(ResultEntry entry)
     {
@@ -19,6 +19,8 @@ public static class EntryStatus
                 FieldOutcome.Exact => "Exact",
                 FieldOutcome.WithinTolerance => "WithinTolerance",
                 FieldOutcome.Break => "Break",
+                FieldOutcome.Unresolved => "Unresolved",
+                FieldOutcome.NothingCompared => "NothingCompared",
                 _ => "Matched",
             },
             Alignment.Ambiguous => "Ambiguous",

@@ -79,7 +79,10 @@ internal static class ProfilePlanBuilder
                 step.Field,
                 step.Tolerance ?? new ToleranceDeclaration("Exact", null, null, null, null),
                 step.ApplicableWhen,
-                step.Attribution))]);
+                step.Attribution)
+            {
+                Combine = step.Combine,
+            })]);
 
     private static PassPlan Pass(PassDeclaration pass, SearchLimits limits)
     {

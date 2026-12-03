@@ -37,4 +37,10 @@ public static class ProfileDiagnosticCodes
 
     /// <summary>A member that is present but has no effect, because another member beside it takes precedence.</summary>
     public const string ShadowedMember = "ShadowedMember";
+
+    /// <summary>A member that is read and then has no effect at its position, such as <c>maxGroupSize</c> on a <c>match.sharedRef</c> pass, which always uses the profile's limit.</summary>
+    public const string UnusedMember = "UnusedMember";
+
+    /// <summary>A <c>diff.fields</c> entry for a declared field the engine does not compare, because its role is neither Key nor Economic.</summary>
+    public const string UncomparedField = "UncomparedField";
 }

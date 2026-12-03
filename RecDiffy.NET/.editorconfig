@@ -28,5 +28,5 @@ dotnet_diagnostic.RCS1049.severity = none
 dotnet_diagnostic.MA0003.severity = none
 
 # JsonElement array and object enumerators are disposable structs whose Dispose is a no-op, and LINQ consumes them.
-[src/RecDiffy/Profile/{ProfileParser,ProfileReadLog}.cs]
+[src/RecDiffy/Profile/{ProfileParser,ProfileReadLog,StrictReading}.cs]
 dotnet_diagnostic.IDISP004.severity = none

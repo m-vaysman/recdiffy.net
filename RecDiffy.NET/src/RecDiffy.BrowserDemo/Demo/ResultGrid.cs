@@ -78,7 +78,7 @@ public sealed record ResultGrid(string Html, int Shown, int Total)
     private static object Diff(IReconciliationResult result, ResultEntry entry, IReadOnlyDictionary<string, string> labels)
     {
         var parts = entry.Diffs
-            .Where(diff => diff.Outcome is FieldOutcome.Break or FieldOutcome.WithinTolerance)
+            .Where(diff => diff.Outcome is FieldOutcome.Break or FieldOutcome.WithinTolerance or FieldOutcome.Unresolved)
             .Select(diff => $"{labels.GetValueOrDefault(diff.Field.Name, diff.Field.Name)} {Value(result, diff.Left)} → {Value(result, diff.Right)}")
             .ToList();
 

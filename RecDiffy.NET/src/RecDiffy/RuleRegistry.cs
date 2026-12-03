@@ -38,7 +38,8 @@ public sealed record RuleRegistry
                 new InvariantTextCopyRule(call.Strings["from"], call.Strings["to"]))
             .Register("text.regex", RulePhase.Identify, RegexTextRule.Required, (call, schema, _) => RegexTextRule.Create(call, schema))
             .Register("required.present", RulePhase.Validate, ["fields"], (call, _, _) =>
-                new RequiredPresentRule(call.Lists["fields"]));
+                new RequiredPresentRule(call.Lists["fields"]))
+            .DeclareCoreRules();
 
     internal RuleRegistry Register(
         string ruleId,
@@ -56,6 +57,12 @@ public sealed record RuleRegistry
 
     internal bool TryGet(string ruleId, [NotNullWhen(true)] out NormalizationRegistration? registration) =>
         Normalization.TryGetValue(ruleId, out registration);
+
+    // Records what a registered rule reads and how it uses its target. A rule that is never declared stays unknown.
+    internal RuleRegistry Declare(string ruleId, RuleDeclaration declaration) =>
+        Normalization.TryGetValue(ruleId, out var registration)
+            ? this with { Normalization = Normalization.SetItem(ruleId, registration with { Declaration = declaration }) }
+            : throw new ArgumentException($"Rule '{ruleId}' is not registered, so it cannot be declared.", nameof(ruleId));
 }
 
 // What a side's rules are built with: the profile's midpoint, and the side's culture and date strictness, resolved once at compile.
@@ -70,6 +77,9 @@ internal sealed record NormalizationRegistration(
     IReadOnlyList<string> Required,
     Func<RuleCall, FieldSchema, RuleSettings, INormalizationRule> CreateWithSettings)
 {
+    /// <summary>What the rule declares about its arguments and its target. Null when it declares nothing, which a format version 2 profile does not check.</summary>
+    public RuleDeclaration? Declaration { get; init; }
+
     public INormalizationRule Create(RuleCall call, FieldSchema schema, MidpointMode midpoint) =>
         CreateWithSettings(call, schema, RuleSettings.Invariant(midpoint));
 }

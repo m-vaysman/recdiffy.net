@@ -13,10 +13,14 @@ internal sealed class ProfileReadLog
     private readonly Dictionary<string, List<ProfileDiagnostic>> _notes = new(StringComparer.Ordinal);
     private readonly HashSet<(string Code, string Path)> _noted = [];
 
+    /// <summary>The path of the value opened last, which is where the reader was when it threw.</summary>
+    public string LastOpened { get; private set; } = "";
+
     public ProfileNode Root(JsonElement element) => Open(element, "", null);
 
     public ProfileNode Open(JsonElement element, string path, string? unknownCode)
     {
+        LastOpened = path;
         if (element.ValueKind is JsonValueKind.Object && !_objects.ContainsKey(path))
             _objects[path] = new ObjectReads(unknownCode ?? ProfileDiagnosticCodes.UnknownMember);
         return new ProfileNode(element, path, this);

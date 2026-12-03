@@ -37,7 +37,7 @@ internal readonly struct RootOutcomes(DiffStep[] steps, FieldOutcome[] outcomes)
     public bool AllCompared(ImmutableArray<string> fields)
     {
         var roots = this;
-        return fields.All(field => roots.Of(field) is not FieldOutcome.NotCompared);
+        return fields.All(field => roots.Of(field) is not FieldOutcome.NotCompared and not FieldOutcome.Unresolved);
     }
 
     public bool Moved(string field) =>

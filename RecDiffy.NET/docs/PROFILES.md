@@ -94,7 +94,7 @@ The sides are always named `left` and `right`. A run reads only those two names.
 
 | Key | Required | Default | What it does |
 |---|---|---|---|
-| `formatVersion` | Yes | | Must be `1`. Anything else is `UnsupportedFormat`. |
+| `formatVersion` | Yes | | `1`, or `2` for a [strict profile](#format-version-2). Anything else is `UnsupportedFormat`. |
 | `profileId` | Yes | | Your name for the profile. |
 | `version` | Yes | | Your version of the profile. |
 | `rounding.midpoint` | No | `ToEven` | How a value exactly halfway is rounded: `ToEven` or `AwayFromZero`. It applies to every rounding to a field's scale. |
@@ -372,6 +372,7 @@ Tests: [CascadeTests.cs](../src/RecDiffy.Tests/CascadeTests.cs), [VerificationTe
 | `tolerance.when` | A condition that must hold on both sides for the tolerance to apply. |
 | `attributed` | An attribution formula, set beside a numeric tolerance. It wins over `tolerance.attributed`. |
 | `applicableWhen` | The field is compared only when this condition holds on at least one side. Otherwise it is `NotCompared`. |
+| `combine` | Format version 2 only. How the field's value is obtained on an entry that combines several rows on a side: `"sum"`, `"same"` or `"none"` (leave the field out of combined entries). See [Format version 2](#format-version-2). Version 1 reports it as an unknown member and ignores it. |
 
 The tolerance kind comes from the first match in this order:
 
@@ -428,6 +429,30 @@ The limits bound the group search in `match.groupSum`. They don't affect pair pa
 - **Only `maxGroupSize` has a hard cap.** The others are yours to set, but the search cost grows quickly with block size. The measured cost of raising them is in [CAPACITY.md](CAPACITY.md#the-largest-reconciliation).
 
 Tests: [AdversarialSearchLimitTests.cs](../src/RecDiffy.Tests/AdversarialSearchLimitTests.cs), and `Commits_blocks_under_the_limit_and_leaves_an_oversize_block_unresolved` in [VerificationTests.cs](../src/RecDiffy.Tests/VerificationTests.cs).
+
+## Format version 2
+
+Set `"formatVersion": 2` for a strict profile. Version 1 compiles and hashes exactly as before. Version 2 refuses what it cannot run as written, with a named error and the path in the message.
+
+- **Unknown and unused content is refused.** Every reader diagnostic is a compile error: `UnknownMember`, `UnknownPhase`, `UnknownSide`, `RepeatedMember`, `WrongType`, `NullValue`, `LenientEnum`, `ShadowedMember`. Two more are new, and are reported to version 1 as diagnostics only: `UnusedMember` (`maxGroupSize` on a `match.sharedRef` pass) and `UncomparedField` (a `diff.fields` entry for a field whose role is not Key or Economic).
+- **Raw reader exceptions become profile errors:** `WrongType`, `MissingParameter` and `RepeatedMember`, with the path where the reader stopped. Version 1 still throws the raw exception.
+- **Rule arguments are checked** for a rule that declares them (every core and trading rule): `UnknownArgument` for a name the rule does not read, and `InvalidParameter` for a value of the wrong kind (text, list or object). A rule that declares nothing is not checked.
+- **`MissingScale`:** a Decimal that is compared (Key or Economic) or conserved by a group pass must write `scale`. Version 1 reads a missing scale as 0.
+- **`MissingColumns`:** each side must list `sources.<side>.columns`. `UnknownColumn` also applies when a diff condition names a column that only one side lists.
+- **Rules state what they write:**
+  - `FieldNotProduced` for any Key or Economic field that a side does not write.
+  - `WritesOwnInput` when a rule that does not rewrite its input writes the field it reads.
+  - `AmbiguousWrite` for any two writers of one field on one side whose `when` clauses are not provably exclusive, not only adjacent writers. Exclusive means the same field, with `equals` against a different `equals`, or `equals` against a `notEquals` of the same text, and no rule between the two writes that field. An `in` list is never proven exclusive.
+- **A combined entry compares only what the profile says how to obtain, and a profile that does not say is refused.** Only a `match.groupSum` pass commits an entry that holds more than one row on a side; the other passes match one row against one row. Version 1 sums every compared number the pass did not match on. Version 2 does not guess. For each path with a `match.groupSum` pass and each field it compares, every such pass must cover the field, or the field must declare `combine`; otherwise `MissingCombine` names the path, the field and the passes that do not cover it. A pass covers a field by conserving it (a sum) or by matching on it (its block). Write `"combine": "sum"`, `"same"` or `"none"`:
+  - A field the pass `conserve`s is summed.
+  - A field with `"combine": "sum"` under `diff.fields` is summed. It must be a Decimal (`CombineSumNeedsDecimal`). A blank member makes the sum unknown (`IncompleteSum`), and a sum past the decimal range is unknown (`Overflow`).
+  - A field with `"combine": "same"` takes the one value every member holds. If the members differ it is unknown (`MembersDisagree`); a text the members disagree on is still read as any one of its members. If every member is blank in the source it is a blank.
+  - A field with `"combine": "none"` is left out of combined entries (and still compared on a pair of single rows). It is not a difference and not unknown: the entry lists it as `NotCombined` evidence, and the field coverage counts it apart. An entry that is left with nothing it compared is `NothingCompared`.
+  - Keys and block fields the pass matched on are equal by construction and are not compared.
+  - Errors: `MissingCombine`, `UnknownCombine` (a value other than `sum`, `same` or `none`) and `CombineContradictsConserve` (`same` or `none` on a field a pass of the path conserves).
+- **The hash is the hash of the plan.** It covers the format version, the fields, each side's resolved reading, columns, rules, lifecycle and packages, and each path's passes and compared fields (`CompiledProfile.Plan`). It leaves out `profileId`, `version`, member order, white space, and defaults written out. A culture nobody declares is the server's, which no hash can hold, so declare one. How a number is written (`0.1` and `0.10`) still changes it.
+
+Tests: `SemanticsGroupC1Tests.cs`, `SemanticsGroupC2Tests.cs`, `SemanticsGroupA8bTests.cs`, `SemanticsGroupC8Tests.cs`, `SemanticsGroupC9Tests.cs`.
 
 ## The profile hash
 

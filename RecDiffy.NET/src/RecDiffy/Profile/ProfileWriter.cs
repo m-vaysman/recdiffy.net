@@ -332,6 +332,8 @@ public static class ProfileWriter
                 writer.WriteString("attributed", attributed);
             if (declaration.ApplicableWhen is { } applicable)
                 WriteWhen(writer, "applicableWhen", applicable);
+            if (declaration.Combine is { } combine)
+                writer.WriteString("combine", combine);
             writer.WriteEndObject();
         }
 

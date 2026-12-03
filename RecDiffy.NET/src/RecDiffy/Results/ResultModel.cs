@@ -27,6 +27,12 @@ public enum FieldOutcome
     Exact,
     WithinTolerance,
     Break,
+
+    /// <summary>Profile format version 2 only. The engine could not establish whether the field agrees: a value is unknown, or whether the field applies or may be given a tolerance is unknown. An unknown is never an agreement.</summary>
+    Unresolved,
+
+    /// <summary>Profile format version 2 only, for a matched entry. Identity is established and nothing more is claimed: no field the entry compares was measured except those the committing pass matched on, because the profile owed no comparison or left each one out.</summary>
+    NothingCompared,
 }
 
 public enum PassVerdict
@@ -82,7 +88,11 @@ public readonly record struct FieldDiff(
     Delta Delta,
     ToleranceId Tolerance,
     AttributionId Attribution,
-    ImmutableArray<string> AttributedTo);
+    ImmutableArray<string> AttributedTo)
+{
+    /// <summary>Why the field is <see cref="FieldOutcome.Unresolved"/>. <see cref="UnresolvedCause.None"/> for any other outcome.</summary>
+    public UnresolvedCause Cause { get; init; }
+}
 
 public readonly record struct GroupId(string Value)
 {
@@ -177,6 +187,17 @@ public sealed record RunSummary(
     /// <summary>Per path, in the profile's order, and per compared field, in the path's declared order: how the field fared over the path's matched entries. A path with no matched entry has rows of zeros.</summary>
     public ImmutableArray<FieldCoverage> Coverage() => Rows;
 
+    /// <summary>Counts entries: the matched entries whose outcome is <see cref="FieldOutcome.Unresolved"/>. Only a profile of format version 2 produces them. With <see cref="NothingCompared"/>, <c>Exact</c>, <c>WithinTolerance</c> and <c>Break</c> they add up to <c>Matched</c>.</summary>
+    public int Unresolved() => UnresolvedEntries;
+
+    /// <summary>Counts entries: the matched entries whose outcome is <see cref="FieldOutcome.NothingCompared"/>. Only a profile of format version 2 produces them.</summary>
+    public int NothingCompared() => NothingComparedEntries;
+
+    // Not public properties, so the summary's text stays the ten counts it has always printed.
+    internal int UnresolvedEntries { get; init; }
+
+    internal int NothingComparedEntries { get; init; }
+
     // Not a public property, so the summary's text stays the ten counts it has always printed.
     internal ImmutableArray<FieldCoverage> Rows { get; init; } = [];
 
@@ -185,6 +206,7 @@ public sealed record RunSummary(
         other is not null
         && (Matched, Exact, WithinTolerance, Break, LeftOnly, RightOnly, Ambiguous, SearchIncomplete, Quarantined, Suppressed)
             == (other.Matched, other.Exact, other.WithinTolerance, other.Break, other.LeftOnly, other.RightOnly, other.Ambiguous, other.SearchIncomplete, other.Quarantined, other.Suppressed)
+        && (UnresolvedEntries, NothingComparedEntries) == (other.UnresolvedEntries, other.NothingComparedEntries)
         && Rows.AsSpan().SequenceEqual(other.Rows.AsSpan());
 
     public override int GetHashCode() => HashCode.Combine(Matched, Exact, WithinTolerance, Break, LeftOnly, RightOnly, Ambiguous, HashCode.Combine(SearchIncomplete, Quarantined, Suppressed, Rows.Length));

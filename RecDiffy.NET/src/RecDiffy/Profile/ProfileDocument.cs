@@ -45,7 +45,11 @@ public sealed record PassDeclaration(
 
 public sealed record ToleranceDeclaration(string Kind, decimal? Absolute, decimal? Relative, string? Attributed, WhenClause? When, int? Days = null);
 
-public sealed record FieldDiffDeclaration(ToleranceDeclaration Tolerance, string? Attributed, WhenClause? ApplicableWhen);
+public sealed record FieldDiffDeclaration(ToleranceDeclaration Tolerance, string? Attributed, WhenClause? ApplicableWhen)
+{
+    /// <summary>Format version 2 only: how the field's value is obtained on an entry that combines several rows on a side, <c>sum</c> or <c>same</c>. Null when the profile declares nothing.</summary>
+    public string? Combine { get; init; }
+}
 
 public sealed record DiffDeclaration(IReadOnlyDictionary<string, FieldDiffDeclaration> Fields);
 
@@ -100,6 +104,9 @@ public sealed record ProfileDocument
 
     /// <summary>What the reader accepted but did not use, in the order of the profile text: a misspelt or repeated member, a value of a type it cannot use, enum text that is not an exact name. Empty when the reader ignored nothing, and empty for a document that was not parsed from text. It never enters the profile hash.</summary>
     public IReadOnlyList<ProfileDiagnostic> Diagnostics { get; init; } = ProfileDiagnostics.None;
+
+    /// <summary>The fields whose text had no <c>scale</c> member, read as scale 0. Empty for a document that was not parsed from text. Format version 2 refuses such a field when it is compared. It never enters the profile hash.</summary>
+    internal IReadOnlySet<string> FieldsWithoutScale { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 
     public static ProfileDocument Parse(string json)
     {

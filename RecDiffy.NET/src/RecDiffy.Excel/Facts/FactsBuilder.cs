@@ -154,6 +154,7 @@ internal static class FactsBuilder
         return entry.Entry switch
         {
             { Outcome: FieldOutcome.Break } => Break(entry, diffs, netCash, settleField),
+            { Alignment: Alignment.Matched, Outcome: FieldOutcome.Unresolved or FieldOutcome.NothingCompared } => null,
             { Alignment: Alignment.LeftOnly, Explanation.Trail: [{ Detail: "Unrouted" }] } => Whole(entry, "Unmatched ours", entry.Ours, netCash, NotRouted),
             { Alignment: Alignment.RightOnly, Explanation.Trail: [{ Detail: "Unrouted" }] } => Whole(entry, "Unmatched theirs", entry.Theirs, netCash, NotRouted),
             { Alignment: Alignment.LeftOnly } => Whole(entry, "Unmatched ours", entry.Ours, netCash, "Chase confirmation: not in their file"),
