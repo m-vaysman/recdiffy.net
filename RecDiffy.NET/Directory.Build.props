@@ -6,7 +6,7 @@
     <PackageReleaseNotes>Breaking: Run, RunAsync and BuildSideBySide now return read-only interfaces, and the concrete result classes are internal. See BREAKING-CHANGES.md: https://github.com/m-vaysman/recdiffy.net/blob/main/RecDiffy.NET/BREAKING-CHANGES.md</PackageReleaseNotes>
     <!-- Searchable terms first: reconciliation, then the synonyms people search for, then the technical ones. -->
     <PackageTags>reconciliation;reconcile;data-reconciliation;matching;diff;dotnet</PackageTags>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <Copyright>Copyright (c) 2026 Michael Vaysman</Copyright>
     <RepositoryUrl>https://github.com/m-vaysman/recdiffy.net</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
