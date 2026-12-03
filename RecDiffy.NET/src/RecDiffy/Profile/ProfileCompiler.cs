@@ -42,7 +42,8 @@ internal static class ProfileCompiler
         var consolidationErrors = ValidateConsolidation(document, schema);
         var conditionErrors = ValidateConditions(document);
         var attributionErrors = AttributionValidation.Validate(document, schema, registry.Attributions);
-        ProfileError[] errors = [.. formatErrors, .. duplicateErrors, .. scaleErrors, .. readings.Errors, .. sides.Values.SelectMany(side => side.Errors), .. pathErrors, .. packageErrors, .. consolidationErrors, .. conditionErrors, .. attributionErrors];
+        var columnErrors = SourceColumnCheck.Validate(document);
+        ProfileError[] errors = [.. formatErrors, .. duplicateErrors, .. scaleErrors, .. readings.Errors, .. sides.Values.SelectMany(side => side.Errors), .. pathErrors, .. packageErrors, .. consolidationErrors, .. conditionErrors, .. attributionErrors, .. columnErrors];
         return errors.Length == 0
             ? new CompileOutcome(
                 new CompiledProfile(document.ProfileId, document.Version, document.FormatVersion, Hash(document), document, SideRules(sides, "left"), SideRules(sides, "right"))
@@ -193,7 +194,12 @@ internal static class ProfileCompiler
             : [];
         var passKeys = pass is { Pass: "match.sharedRef", Key.Count: 0 } ? ["Counterparty", "TradeRef"] : pass.Key;
         var fields = ((string[])[.. passKeys, .. pass.Block, .. pass.Conserve]).SelectMany(field => ValidateKeyField(path.Id, field, schema, sides));
-        return [.. unknown, .. group, .. cap, .. key, .. fields];
+        var conserved = pass.Pass == "match.groupSum"
+            ? pass.Conserve.SelectMany(field => schema.TryGet(field, out var declaration) && declaration is { Type: not FieldType.Decimal }
+                ? new[] { new ProfileError("InvalidParameter", $"Pass '{pass.Id}' conserves '{field}', which is a {declaration.Type} field. A conserved field must be Decimal.") }
+                : [])
+            : [];
+        return [.. unknown, .. group, .. cap, .. key, .. fields, .. conserved];
     }
 
     private static bool KnownPass(string pass) => pass switch
@@ -256,6 +262,10 @@ internal static class ProfileCompiler
             yield return Pipe("field", field.Name, field.Type.ToString(), field.Role.ToString(), Text(field.Scale));
         foreach (var source in document.SourceKeys.OrderBy(pair => pair.Key, StringComparer.Ordinal))
             yield return Pipe("source", source.Key, source.Value);
+        // Only a declaring side adds a line, so a profile with no columns member keeps the hash it had before columns existed.
+        // An empty list is written apart from an absent one. The order is the declared order, which sets the order of the errors.
+        foreach (var declared in document.SourceColumns.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            yield return Delimited.Concat('|', [Delimited.Escape("columns"), Delimited.Escape(declared.Key), Delimited.Join(',', declared.Value)]);
         // Only a declared reading adds a line, so a profile that declares none keeps the hash it had before culture existed.
         if (document is not { Culture: null, StrictDateFormats: null })
             yield return Pipe("reading", "", Declared(document.Culture), Declared(document.StrictDateFormats));

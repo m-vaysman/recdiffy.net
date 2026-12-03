@@ -45,7 +45,10 @@ public static class ProfileCheck
             ? ProfileValidation.Phases(normalization)
                 .SelectMany(phase => phase.Calls.SelectMany((call, index) => RuleReads($"normalization.{side}.{phase.Phase}[{index.ToString(CultureInfo.InvariantCulture)}]", call, declared, parameters)))
             : [];
-        return [.. rowKey, .. rules];
+        var declaredColumns = document.SourceColumns.TryGetValue(side, out var columns)
+            ? columns.Select((column, index) => (column, $"sources.{side}.columns[{index.ToString(CultureInfo.InvariantCulture)}]"))
+            : [];
+        return [.. rowKey, .. rules, .. declaredColumns];
     }
 
     private static IEnumerable<(string Column, string Location)> RuleReads(

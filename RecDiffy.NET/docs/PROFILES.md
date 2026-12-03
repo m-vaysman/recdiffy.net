@@ -116,7 +116,9 @@ The [README](../../README.md#declare-how-each-file-is-read) explains culture res
 | `rowKey` | None | The source column that identifies a row. Without it, the row's position in the source is its key. |
 | `culture` | The run's `culture` | This side's culture. It overrides the run's. |
 | `strictDateFormats` | The run's setting | This side's date strictness. It overrides the run's. |
+| `columns` | Not declared | The source columns this side reads, as a list of names. When present, even empty, every column this side's `rowKey`, rule `from` parameters (and `code`, `quantity` and `perspective` of `side.resolve`, `perspective` of `cash.toPerspective`) and rule `when` fields name must be a declared field or listed here, or compile fails with `UnknownColumn`. A diff `applicableWhen` or tolerance `when` is held on both sides, so it is checked only when both sides declare `columns`, and its name must be a declared field or listed on at least one side. Blank or repeated entries are `InvalidParameter`. |
 
+- **Declared columns are also checked against the input.** When a side declares `columns`, a reader input (`RecordSources.FromDataReader`) that lacks one is refused before any data row is read: `Reconciler.Run` and `RunAsync` throw `SourceInputException`, not `ProfileCompileException`, with one `InputError` of code `MissingColumn` per missing column, in declared order, for example `The left input lacks column 'Asset', which sources.left.columns declares.` Headers compare ordinally. Extra, unlisted columns are accepted. A reader that exposes no headers (an empty file) is not checked. Object sources (`FromObjects`, sync or async) have no header and are not checked. `ProfileCheck.AgainstHeaders` reports the same columns, at `sources.<side>.columns[<index>]`. The list is part of the profile hash when present.
 - **A blank row key** quarantines the row with `MissingKey`. The key is trimmed, and a number in it is written as invariant text.
 - **Two rows with one key** on the same side are collapsed when they are identical, with a `DuplicateRowCollapsed` warning. When they differ, both are quarantined with `DuplicateConflict`. Decimal cells count as identical by value, so `100m` and `100.00m` are the same.
 - **`result.Run.Reading`** records each side's culture, its separators, where it came from, and whether dates were strict.
@@ -449,7 +451,7 @@ Each error is a `ProfileError` with a `Code` and a `Message`. The message names 
 |---|---|---|
 | `InvalidJson` | The text isn't JSON, or its root isn't an object. | Fix the JSON. The message gives the position. |
 | `MissingParameter` | `formatVersion`, `profileId`, `version`, `fields` or `paths` is missing. | Add the key. |
-| `InvalidParameter` | An unknown `type`, `role` or `midpoint` name; a `culture` that isn't a string; a `strictDateFormats` that isn't `true` or `false`; a bound written as text that isn't an invariant number; an unknown aggregator. | Use the exact names and formats in this reference. Names are case-sensitive. |
+| `InvalidParameter` | An unknown `type`, `role` or `midpoint` name; a `culture` that isn't a string; a `strictDateFormats` that isn't `true` or `false`; a `columns` that isn't a list of strings; a bound written as text that isn't an invariant number; an unknown aggregator. | Use the exact names and formats in this reference. Names are case-sensitive. |
 
 **Raised by `Reconciler.Compile`, all together** (except as noted under the table):
 
@@ -457,7 +459,7 @@ Each error is a `ProfileError` with a `Code` and a `Message`. The message names 
 |---|---|---|
 | `UnsupportedFormat` | `formatVersion` isn't 1. | Set it to 1. |
 | `DuplicateField` | Two fields share a name. | Rename or remove one. |
-| `InvalidParameter` | A `scale` outside 0 to 28; `Sum` or `DifferenceByRole` on a field that isn't `Decimal`; an aggregator role missing from `requiredRoles`; a `date.parse` format with no year. | Fix the value. Add a year to the format, such as `dd/MM/yyyy`. |
+| `InvalidParameter` | A `scale` outside 0 to 28; `Sum` or `DifferenceByRole` on a field that isn't `Decimal`; an aggregator role missing from `requiredRoles`; a blank or repeated entry in a side's `columns`; a `date.parse` format with no year. | Fix the value. Add a year to the format, such as `dd/MM/yyyy`. |
 | `UnknownCulture` | A `culture` this host doesn't know. A host in invariant-globalization mode, such as the AOT host, knows only `""`. | Use a culture name the host has, or `""`. |
 | `UnknownRule` | A rule, route, pass or attribution name isn't registered. | Check the spelling. For trading rules and attributions, compile with `TradingRulePack.AddTo(RuleRegistry.CreateCore())`. |
 | `WrongPhase` | A rule is listed under a phase it doesn't belong to. | Move it. The phase of each rule is in the tables above. |
@@ -468,6 +470,7 @@ Each error is a `ProfileError` with a `Code` and a `Message`. The message names 
 | `TextKey` | A pass uses a `Text` field, or a field with the role `Text`, in its key, block or conserve list. | Use a `Symbol` or `Identifier` field. |
 | `FieldNotProduced` | A pass or diff names a field that a side's rules never write. | Add a rule on that side that writes it. |
 | `ToleranceMismatch` | The tolerance kind doesn't fit the field type. | See the fit rules under [`diff`](#diff). |
+| `UnknownColumn` | A side that declares `sources.<side>.columns` names a source column that is neither a declared field nor listed. | Fix the spelling, or add the column to the side's `columns`. |
 | `OverlappingRoute` | Two paths' routes overlap. | Give each path a distinct route. |
 | `MultipleOperands` | A condition's `when` or `applicableWhen` declares two or more of `equals`, `notEquals` and `in`. | Give exactly one operand. |
 | `LimitExceeded` | `maxGroupSize` is over 16, in `limits` or on a pass. | Use 16 or less. |

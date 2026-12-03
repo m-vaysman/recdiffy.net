@@ -88,7 +88,7 @@ internal static class FieldDiffer
                 outcomes[index],
                 Value(left, step.Field.Name),
                 Value(right, step.Field.Name),
-                new Delta(step.Field.Type switch { FieldType.Date => DeltaKind.Days, FieldType.Decimal => DeltaKind.Number, _ => DeltaKind.None }, score.Number, score.Days),
+                new Delta(DeltaOf(step, left, right), score.Number, score.Days),
                 new ToleranceId(step.Tolerance?.Kind ?? "Exact"),
                 new AttributionId(step.Attribution ?? ""),
                 Roots(step, score, new RootOutcomes(plan.Steps, outcomes), plan, left, right)));
@@ -97,19 +97,25 @@ internal static class FieldDiffer
         return [.. diffs];
     }
 
+    // A value on one side only has no difference to measure, so its delta has no kind.
+    private static DeltaKind DeltaOf(DiffStep step, RowContext left, RowContext right) =>
+        left.IsNull(step.Field.Name) != right.IsNull(step.Field.Name)
+            ? DeltaKind.None
+            : step.Field.Type switch { FieldType.Date => DeltaKind.Days, FieldType.Decimal => DeltaKind.Number, _ => DeltaKind.None };
+
     // roots holds the outcome each root field counts with.
     private static FieldOutcome Finish(DiffStep step, FieldScore score, RootOutcomes roots, DiffPlan plan, RowContext left, RowContext right) =>
         score.Outcome is FieldOutcome.Exact or FieldOutcome.NotCompared
             ? score.Outcome
             : step.Formula switch
             {
-                { } attribution when attribution.Explains(left, right, step.Field, score.Number, plan.Midpoint) => attribution.Outcome(roots),
+                { } attribution when roots.AllCompared(attribution.Roots) && attribution.Explains(left, right, step.Field, score.Number, plan.Midpoint) => attribution.Outcome(roots),
                 _ => score.Outcome,
             };
 
     private static ImmutableArray<string> Roots(DiffStep step, FieldScore score, RootOutcomes outcomes, DiffPlan plan, RowContext left, RowContext right) => step.Formula switch
     {
-        { } attribution when attribution.Explains(left, right, step.Field, score.Number, plan.Midpoint) => attribution.AttributedTo(outcomes),
+        { } attribution when outcomes.AllCompared(attribution.Roots) && attribution.Explains(left, right, step.Field, score.Number, plan.Midpoint) => attribution.AttributedTo(outcomes),
         _ => [],
     };
 
@@ -124,6 +130,8 @@ internal static class FieldDiffer
         if (missingLeft && missingRight)
             return new FieldScore(FieldOutcome.Exact, 0m, 0);
         if (missingLeft || missingRight)
+            return new FieldScore(FieldOutcome.Break, 0m, 0);
+        if (left.Values[step.Field.Name].Type != step.Field.Type || right.Values[step.Field.Name].Type != step.Field.Type)
             return new FieldScore(FieldOutcome.Break, 0m, 0);
         return step.Field.Type switch
         {
@@ -176,8 +184,12 @@ internal static class FieldDiffer
         };
     }
 
+    // A tolerance excluded by notEquals needs a subject that holds something: a blank one does not grant it.
     private static bool Holds(WhenClause? when, RowContext left, RowContext right) =>
-        when is null || (WhenMatcher.Holds(when, left) && WhenMatcher.Holds(when, right));
+        when is null || (WhenMatcher.Holds(when, left) && WhenMatcher.Holds(when, right) && Subject(when, left) && Subject(when, right));
+
+    private static bool Subject(WhenClause when, RowContext row) =>
+        when is not { EqualsValue: null, NotEquals: not null } || string.IsNullOrWhiteSpace(WhenMatcher.Text(row, when.Field)) is false;
 
     // An allowance past the decimal range cannot be computed, so the delta is not within it (#224).
     private static bool Relative(decimal abs, decimal left, decimal right, decimal ratio)

@@ -49,7 +49,7 @@ public static class ProfileWriter
         writer.WriteString("midpoint", Midpoint(document.Midpoint));
         writer.WriteEndObject();
         WriteReading(writer, document.Culture, document.StrictDateFormats);
-        WriteSources(writer, document.SourceKeys, document.SourceReadings);
+        WriteSources(writer, document.SourceKeys, document.SourceReadings, document.SourceColumns);
         WriteFields(writer, document.Fields);
         WriteNormalization(writer, document.Normalization);
         WriteConsolidation(writer, document.Consolidation);
@@ -78,9 +78,9 @@ public static class ProfileWriter
         "Performance",
         "CA1859:Use concrete types when possible for improved performance",
         Justification = "The parameter stays IReadOnlyDictionary: ProfileParser passes a Dictionary and ProfileBuilder passes an ImmutableDictionary, so narrowing it breaks the parser path. The writer makes two lookups per call, and an immutable lookup measured about twice as slow as a dictionary lookup (#410).")]
-    private static void WriteSources(Utf8JsonWriter writer, IReadOnlyDictionary<string, string> sources, IReadOnlyDictionary<string, SourceReading> readings)
+    private static void WriteSources(Utf8JsonWriter writer, IReadOnlyDictionary<string, string> sources, IReadOnlyDictionary<string, SourceReading> readings, IReadOnlyDictionary<string, IReadOnlyList<string>> columns)
     {
-        var sides = sources.Keys.Union(readings.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        var sides = sources.Keys.Union(readings.Keys, StringComparer.Ordinal).Union(columns.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         if (sides.Length == 0)
             return;
         writer.WriteStartObject("sources");
@@ -91,6 +91,14 @@ public static class ProfileWriter
                 writer.WriteString("rowKey", rowKey);
             if (readings.TryGetValue(side, out var reading))
                 WriteReading(writer, reading.Culture, reading.StrictDateFormats);
+            if (columns.TryGetValue(side, out var declared))
+            {
+                writer.WriteStartArray("columns");
+                foreach (var column in declared)
+                    writer.WriteStringValue(column);
+                writer.WriteEndArray();
+            }
+
             writer.WriteEndObject();
         }
 

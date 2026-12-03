@@ -91,6 +91,10 @@ public sealed record ProfileDocument
     public ImmutableDictionary<string, SourceReading> SourceReadings { get; init; } =
         ImmutableDictionary<string, SourceReading>.Empty.WithComparers(StringComparer.Ordinal);
 
+    /// <summary>The source columns each side declares it reads, keyed by side name. A side with no entry declares none, and its names are not checked. A present entry, even an empty list, switches the check on.</summary>
+    internal ImmutableDictionary<string, IReadOnlyList<string>> SourceColumns { get; init; } =
+        ImmutableDictionary<string, IReadOnlyList<string>>.Empty.WithComparers(StringComparer.Ordinal);
+
     internal IReadOnlyDictionary<string, ConsolidationSide> Consolidation { get; init; } =
         new Dictionary<string, ConsolidationSide>(StringComparer.Ordinal);
 

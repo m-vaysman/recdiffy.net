@@ -156,7 +156,7 @@ entry b77e5059794b644412f4a8e34e14444a path="bonds" alignment=Matched compositio
 entry fdb3621a0daf325b4be2315ed1740f32 path="bonds" alignment=Matched composition=OneToOne outcome=Break
   left=[left:OMS-NOSETTLE#23]
   right=[right:ST-NOSETTLE#18]
-  diff SettleDate: outcome=Break delta=Days/0/0 tolerance="Days" attribution="" attributedTo=[]
+  diff SettleDate: outcome=Break delta=None/0/0 tolerance="Days" attribution="" attributedTo=[]
     left: type=Date null=false number=0 date=2026-03-04 text="2026-03-04" Format="2026-03-04"
     right: type=Text null=true number=0 date=0001-01-01 text=<null> Format=""
   committedBy=P1

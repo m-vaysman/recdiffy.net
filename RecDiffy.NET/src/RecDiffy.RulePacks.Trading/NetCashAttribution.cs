@@ -3,6 +3,8 @@ using RecDiffy.Results;
 
 namespace RecDiffy.RulePacks.Trading;
 
+// Replaced by DomainNetCashAttribution: prices every asset class but exactly "Bond" per unit. See Group A, A3.
+[Obsolete("Replaced by DomainNetCashAttribution: prices every asset class but exactly Bond per unit. See Group A, A3.")]
 internal sealed class NetCashAttribution : IAttribution
 {
     private static readonly string[] NetCashRoots = ["Quantity", "Price", "Accrued", "Fees"];
