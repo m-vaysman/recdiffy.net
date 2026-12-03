@@ -294,6 +294,7 @@ RecDiffy.PassDeclaration :: method public override string ToString()
 RecDiffy.PassDeclaration :: method public static bool op_Equality(RecDiffy.PassDeclaration? left, RecDiffy.PassDeclaration? right)
 RecDiffy.PassDeclaration :: method public static bool op_Inequality(RecDiffy.PassDeclaration? left, RecDiffy.PassDeclaration? right)
 RecDiffy.PassDeclaration :: method public void Deconstruct(out string Id, out string Pass, out System.Collections.Generic.IReadOnlyList<string> Key, out System.Collections.Generic.IReadOnlyList<string> Block, out System.Collections.Generic.IReadOnlyList<string> Conserve, out string? Many, out int? MaxGroupSize)
+RecDiffy.PassDeclaration :: property public System.Collections.Generic.IReadOnlyDictionary<string, decimal>? ConserveTolerance { get; init; }
 RecDiffy.PassDeclaration :: property public System.Collections.Generic.IReadOnlyList<string> Block { get; init; }
 RecDiffy.PassDeclaration :: property public System.Collections.Generic.IReadOnlyList<string> Conserve { get; init; }
 RecDiffy.PassDeclaration :: property public System.Collections.Generic.IReadOnlyList<string> Key { get; init; }
@@ -312,6 +313,7 @@ RecDiffy.PassPlan :: method public static bool op_Equality(RecDiffy.PassPlan? le
 RecDiffy.PassPlan :: method public static bool op_Inequality(RecDiffy.PassPlan? left, RecDiffy.PassPlan? right)
 RecDiffy.PassPlan :: method public void Deconstruct(out string Id, out string Pass, out System.Collections.Generic.IReadOnlyList<string> Key, out System.Collections.Generic.IReadOnlyList<string> Block, out System.Collections.Generic.IReadOnlyList<string> Conserve, out RecDiffy.Side? Many, out System.Collections.Generic.IReadOnlyList<string> BucketFields, out int MaxGroupSize)
 RecDiffy.PassPlan :: property public RecDiffy.Side? Many { get; init; }
+RecDiffy.PassPlan :: property public System.Collections.Generic.IReadOnlyDictionary<string, decimal> ConserveTolerance { get; init; }
 RecDiffy.PassPlan :: property public System.Collections.Generic.IReadOnlyList<string> Block { get; init; }
 RecDiffy.PassPlan :: property public System.Collections.Generic.IReadOnlyList<string> BucketFields { get; init; }
 RecDiffy.PassPlan :: property public System.Collections.Generic.IReadOnlyList<string> Conserve { get; init; }

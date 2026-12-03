@@ -35,7 +35,7 @@ internal static class ProfileCompiler
             : document.Normalization.Keys.Concat(["left", "right"]).Distinct(StringComparer.Ordinal);
         var sides = sideNames.ToImmutableDictionary(
             name => name,
-            name => CompileSide(name, document.Normalization.GetValueOrDefault(name) ?? new NormalizationSide([], [], [], []), schema, Settings(document.Midpoint, readings, name), registry),
+            name => CompileSide(name, document.Normalization.GetValueOrDefault(name) ?? new NormalizationSide([], [], [], []), schema, Settings(document.Midpoint, readings, name, document.FormatVersion is 2), registry),
             StringComparer.Ordinal);
         var pathErrors = ValidatePaths(document, schema, sides);
         var packageErrors = ValidatePackages(document);
@@ -56,10 +56,10 @@ internal static class ProfileCompiler
     }
 
     // A side whose culture failed to resolve compiles with invariant settings, so its other errors are still reported.
-    private static RuleSettings Settings(MidpointMode midpoint, ReadingOutcome readings, string side) =>
+    private static RuleSettings Settings(MidpointMode midpoint, ReadingOutcome readings, string side, bool version2) =>
         readings.Sides.TryGetValue(side, out var reading)
-            ? new RuleSettings(midpoint, reading.Culture, reading.StrictDateFormats)
-            : RuleSettings.Invariant(midpoint);
+            ? new RuleSettings(midpoint, reading.Culture, reading.StrictDateFormats) { RefuseBeyondScale = version2 }
+            : RuleSettings.Invariant(midpoint) with { RefuseBeyondScale = version2 };
 
     private static SideCompilation CompileSide(string side, NormalizationSide normalization, FieldSchema schema, RuleSettings settings, RuleRegistry registry) =>
         Phases(normalization).Aggregate(SideCompilation.Empty, (state, phase) =>

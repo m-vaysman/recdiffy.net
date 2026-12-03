@@ -51,7 +51,7 @@ internal sealed class DiffPlan
     }
 }
 
-internal sealed record DiffStep(FieldDeclaration Field, ToleranceDeclaration? Tolerance, string? Attribution, IAttribution? Formula, WhenClause? ApplicableWhen, bool ByConstruction = false, bool NotCombined = false, string? Combine = null);
+internal sealed record DiffStep(FieldDeclaration Field, ToleranceDeclaration? Tolerance, string? Attribution, IAttribution? Formula, WhenClause? ApplicableWhen, bool ByConstruction = false, bool NotCombined = false, string? Combine = null, bool ConserveTolerance = false);
 
 // What comparing one pair found: the differences, the compared fields that are not plain agreements, and how many fields were measured.
 internal readonly record struct Examination(FieldDiff[] Diffs, ImmutableArray<FieldEvidence> Evidence, int Measured)
@@ -193,7 +193,7 @@ internal static partial class FieldDiffer
                 Value(left, step.Field.Name),
                 Value(right, step.Field.Name),
                 CauseOf(score.Basis) is UnresolvedCause.EmptyValue ? new Delta(DeltaKind.None, 0m, 0) : new Delta(DeltaOf(step, left, right), score.Number, score.Days),
-                new ToleranceId(step.Tolerance?.Kind ?? "Exact"),
+                new ToleranceId(step.ConserveTolerance ? "ConserveAbsolute" : step.Tolerance?.Kind ?? "Exact"),
                 new AttributionId(step.Attribution ?? ""),
                 Roots(step, score, new RootOutcomes(plan.Steps, outcomes), plan, left, right))
             {

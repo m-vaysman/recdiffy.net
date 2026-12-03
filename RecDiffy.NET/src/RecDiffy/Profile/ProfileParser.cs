@@ -226,17 +226,36 @@ internal static class ProfileParser
             path.Get("route").Get("rule").Text(),
             Optional(path.Get("route"), "field"),
             Optional(path.Get("route"), "equals")),
-        path.TryGet("passes", out var passes) ? [.. passes.Items().Select(ReadPass)] : [],
+        path.TryGet("passes", out var passes) ? [.. passes.Items().Select(pass => ReadPass(pass, combines))] : [],
         path.TryGet("diff", out var diff) ? ReadDiff(diff, combines) : null);
 
-    private static PassDeclaration ReadPass(ProfileNode pass) => new(
+    // The conserveTolerance member is read only in a profile of format version 2. In version 1 it is an unknown member, reported and ignored.
+    private static PassDeclaration ReadPass(ProfileNode pass, bool tolerant) => new(
         pass.Get("id").Text(),
         pass.Get("pass").Text(),
         Strings(pass, "key"),
         Strings(pass, "block"),
         Strings(pass, "conserve"),
         Optional(pass, "many"),
-        pass.TryGet("maxGroupSize", out var size) ? size.Element.GetInt32() : null);
+        pass.TryGet("maxGroupSize", out var size) ? size.Element.GetInt32() : null)
+    {
+        ConserveTolerance = tolerant ? ReadConserveTolerance(pass) : null,
+    };
+
+    // A number written as text is read strictly invariant, as a tolerance bound is. Any other value is ConserveToleranceNotNumber.
+    private static IReadOnlyDictionary<string, decimal>? ReadConserveTolerance(ProfileNode pass) =>
+        pass.TryGetOfKind("conserveTolerance", JsonValueKind.Object, "an object", "not written", out var table)
+            ? table.Members()
+                .Select(member => (member.Name, Value: ConserveToleranceValue(member.Name, member.Value)))
+                .ToImmutableDictionary(member => member.Name, member => member.Value, StringComparer.Ordinal)
+            : null;
+
+    private static decimal ConserveToleranceValue(string field, ProfileNode value) => value.Kind switch
+    {
+        JsonValueKind.Number => value.Element.GetDecimal(),
+        JsonValueKind.String when decimal.TryParse(value.Element.GetString(), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var parsed) => parsed,
+        _ => throw new ProfileCompileException([new ProfileError("ConserveToleranceNotNumber", $"conserveTolerance.{field} is not a number such as 0.01, or text such as \"0.01\".")]),
+    };
 
     private static DiffDeclaration ReadDiff(ProfileNode diff, bool combines) => new(
         diff.TryGet("fields", out var fields)

@@ -15,7 +15,9 @@ public sealed record RuleRegistry
     public static RuleRegistry CreateCore() =>
         new RuleRegistry()
             .RegisterWithSettings("decimal.parse", RulePhase.Parse, ["from", "to"], (call, schema, settings) =>
-                new CultureDecimalRule(call.Strings["from"], call.Strings["to"], schema.Scale(call.Strings["to"]), settings.Midpoint, settings.Culture.NumberFormat))
+                settings.RefuseBeyondScale
+                    ? new ExactScaleDecimalRule(call.Strings["from"], call.Strings["to"], schema.Scale(call.Strings["to"]), settings.Midpoint, settings.Culture.NumberFormat)
+                    : new CultureDecimalRule(call.Strings["from"], call.Strings["to"], schema.Scale(call.Strings["to"]), settings.Midpoint, settings.Culture.NumberFormat))
             .RegisterWithSettings("decimal.scale", RulePhase.Parse, FactorDecimalRule.Required, FactorDecimalRule.Create)
             .RegisterWithSettings("date.parse", RulePhase.Parse, ["from", "to"], (call, _, settings) =>
                 new PartyFormatDateRule(
@@ -66,8 +68,11 @@ public sealed record RuleRegistry
 }
 
 // What a side's rules are built with: the profile's midpoint, and the side's culture and date strictness, resolved once at compile.
+// RefuseBeyondScale is set for a format version 2 profile: a rule that reads a source decimal then refuses one with digits past its scale.
 internal sealed record RuleSettings(MidpointMode Midpoint, CultureInfo Culture, bool StrictDateFormats)
 {
+    public bool RefuseBeyondScale { get; init; }
+
     public static RuleSettings Invariant(MidpointMode midpoint) => new(midpoint, CultureInfo.InvariantCulture, true);
 }
 

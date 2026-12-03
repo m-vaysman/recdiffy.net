@@ -147,7 +147,8 @@ internal static class CascadeMatcher
             pass.Block,
             pass.Conserve,
             pass.Many is "right" ? Side.Right : Side.Left,
-            pass.MaxGroupSize ?? limits.MaxGroupSize),
+            pass.MaxGroupSize ?? limits.MaxGroupSize,
+            ConserveTolerances.Aligned(pass)),
         var other => throw new InvalidOperationException($"Pass '{other}' is not a cascade pass."),
     };
 
