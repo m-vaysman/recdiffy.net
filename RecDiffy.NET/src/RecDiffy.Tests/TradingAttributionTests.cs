@@ -49,8 +49,8 @@ public class TradingAttributionTests
     [Fact]
     public void Net_cash_explains_a_rate_move_to_the_cent() =>
         Assert.True(NetCash.Explains(
-            Row(Side.Left, ("Quantity", 1_000_000m), ("Price", 1.2705m)),
-            Row(Side.Right, ("Quantity", 1_000_000m), ("Price", 1.2706m)),
+            Row(Side.Left, ("Quantity", 1_000_000m), ("Price", 1.2705m), ("NetCash", 1_270_500m)),
+            Row(Side.Right, ("Quantity", 1_000_000m), ("Price", 1.2706m), ("NetCash", 1_270_600m)),
             Cash,
             100m,
             MidpointMode.ToEven));
@@ -61,8 +61,8 @@ public class TradingAttributionTests
     [InlineData("Equity", "-500000", true)]
     public void Net_cash_divides_a_bond_principal_by_100(string asset, string delta, bool explained) =>
         Assert.Equal(explained, NetCash.Explains(
-            Symbol(Row(Side.Left, ("Quantity", 1_000_000m), ("Price", 100m)), "AssetClass", asset),
-            Row(Side.Right, ("Quantity", 1_000_000m), ("Price", 99.5m)),
+            Symbol(Row(Side.Left, ("Quantity", 1_000_000m), ("Price", 100m), ("NetCash", 1_000_000m)), "AssetClass", asset),
+            Row(Side.Right, ("Quantity", 1_000_000m), ("Price", 99.5m), ("NetCash", 995_000m)),
             Cash,
             decimal.Parse(delta, System.Globalization.CultureInfo.InvariantCulture),
             MidpointMode.ToEven));
@@ -75,15 +75,15 @@ public class TradingAttributionTests
     [InlineData("BUY", "0.02", false)]
     public void Net_cash_subtracts_the_fee_on_a_sell(string side, string delta, bool explained) =>
         Assert.Equal(explained, NetCash.Explains(
-            Symbol(Row(Side.Left, ("Fees", 67.50m)), "Side", side),
-            Row(Side.Right, ("Fees", 67.48m)),
+            Symbol(Row(Side.Left, ("Fees", 67.50m), ("NetCash", 1000m)), "Side", side),
+            Row(Side.Right, ("Fees", 67.48m), ("NetCash", 1000.02m)),
             Cash,
             decimal.Parse(delta, System.Globalization.CultureInfo.InvariantCulture),
             MidpointMode.ToEven));
 
     [Fact]
     public void Net_cash_counts_a_missing_accrued_as_zero() =>
-        Assert.True(NetCash.Explains(Row(Side.Left, ("Accrued", 10m)), Row(Side.Right), Cash, -10m, MidpointMode.ToEven));
+        Assert.True(NetCash.Explains(Row(Side.Left, ("Accrued", 10m), ("NetCash", 10m)), Row(Side.Right, ("NetCash", 0m)), Cash, -10m, MidpointMode.ToEven));
 
     [Fact]
     public void Net_cash_leaves_a_principal_past_the_decimal_range_unexplained() =>

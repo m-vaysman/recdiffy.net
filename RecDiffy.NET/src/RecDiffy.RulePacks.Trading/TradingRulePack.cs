@@ -18,7 +18,7 @@ public static class TradingRulePack
             .Register("fees.inferFromNet", RulePhase.Derive, ["to"], (call, schema, midpoint) => new InferFeesFromNetRule(call.Strings["to"], schema.Scale(call.Strings["to"]), midpoint, SignedCash(call)))
             .Register("cash.toPerspective", RulePhase.Derive, ["to", "perspective", "invertWhen"], (call, _, _) =>
                 new CashToPerspectiveRule(call.Strings["to"], call.Strings["perspective"], call.Strings["invertWhen"]))
-            .RegisterAttribution(new NetCashAttribution())
+            .RegisterAttribution(new DomainNetCashAttribution())
             .RegisterAttribution(new ProRataToQuantityAttribution());
     }
 

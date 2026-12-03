@@ -337,7 +337,7 @@ entry 0bc0a50a6fc85ce7300302030b209be4 path="all" alignment=Matched composition=
 entry a3f510ac6537353691b8c0ea299c234f path="all" alignment=Matched composition=OneToMany, Package outcome=Break
   left=[left:L-OVER#12]
   right=[right:R-OF#24, right:R-ON#23]
-  diff NetCash: outcome=Break delta=Number/0/0 tolerance="Exact" attribution="" attributedTo=[]
+  diff NetCash: outcome=Break delta=None/0/0 tolerance="Exact" attribution="" attributedTo=[]
     left: type=Decimal null=false number=1.00 date=0001-01-01 text="1.00" Format="1.00"
     right: type=Text null=true number=0 date=0001-01-01 text=<null> Format=""
   committedBy=P1

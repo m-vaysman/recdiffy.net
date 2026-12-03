@@ -34,6 +34,12 @@ internal readonly struct RootOutcomes(DiffStep[] steps, FieldOutcome[] outcomes)
             var index => outcomes[index],
         };
 
+    public bool AllCompared(ImmutableArray<string> fields)
+    {
+        var roots = this;
+        return fields.All(field => roots.Of(field) is not FieldOutcome.NotCompared);
+    }
+
     public bool Moved(string field) =>
         steps.Zip(outcomes).Any(pair => pair.First.Field.Name == field && pair.Second is not FieldOutcome.Exact and not FieldOutcome.NotCompared);
 }

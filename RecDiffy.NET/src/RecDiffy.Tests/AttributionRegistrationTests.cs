@@ -7,8 +7,8 @@ public class AttributionRegistrationTests
     private static readonly RuleRegistry Trading = TradingRulePack.AddTo(RuleRegistry.CreateCore());
 
     [Fact]
-    public void The_trading_pack_registers_trading_netCash_to_NetCashAttribution() =>
-        Assert.IsType<NetCashAttribution>(Trading.Attributions.Find("trading.netCash"));
+    public void The_trading_pack_registers_trading_netCash_to_DomainNetCashAttribution() =>
+        Assert.IsType<DomainNetCashAttribution>(Trading.Attributions.Find("trading.netCash"));
 
     [Fact]
     public void The_trading_pack_registers_trading_proRataToQuantity_to_ProRataToQuantityAttribution() =>
@@ -32,15 +32,15 @@ public class AttributionRegistrationTests
     {
         var core = RuleRegistry.CreateCore();
 
-        var extended = core.RegisterAttribution(new NetCashAttribution());
+        var extended = core.RegisterAttribution(new DomainNetCashAttribution());
 
         Assert.Null(core.Attributions.Find("trading.netCash"));
-        Assert.IsType<NetCashAttribution>(extended.Attributions.Find("trading.netCash"));
+        Assert.IsType<DomainNetCashAttribution>(extended.Attributions.Find("trading.netCash"));
     }
 
     [Fact]
     public void A_name_cannot_be_registered_twice() =>
-        Assert.Throws<ArgumentException>(() => Trading.RegisterAttribution(new NetCashAttribution()));
+        Assert.Throws<ArgumentException>(() => Trading.RegisterAttribution(new DomainNetCashAttribution()));
 
     [Fact]
     public void A_null_attribution_is_rejected() =>

@@ -39,7 +39,8 @@ public sealed class ProfileBuilder
             document.Limits,
             document.Culture,
             document.StrictDateFormats,
-            document.SourceReadings.ToImmutableDictionary(StringComparer.Ordinal)));
+            document.SourceReadings.ToImmutableDictionary(StringComparer.Ordinal),
+            document.SourceColumns));
     }
 
     /// <summary>
@@ -188,6 +189,7 @@ public sealed class ProfileBuilder
         Culture = _draft.Culture,
         StrictDateFormats = _draft.StrictDateFormats,
         SourceReadings = _draft.SourceReadings,
+        SourceColumns = _draft.SourceColumns,
     };
 
     // The writer puts every side that declares a reading under "sources", and the parser reads a side with no rowKey as ""
@@ -236,7 +238,8 @@ internal sealed record ProfileDraft(
     SearchLimits Limits,
     string? Culture,
     bool? StrictDateFormats,
-    ImmutableDictionary<string, SourceReading> SourceReadings)
+    ImmutableDictionary<string, SourceReading> SourceReadings,
+    ImmutableDictionary<string, IReadOnlyList<string>> SourceColumns)
 {
     public static ProfileDraft Empty(string profileId, string version) => new(
         1,
@@ -251,7 +254,8 @@ internal sealed record ProfileDraft(
         SearchLimits.Default,
         null,
         null,
-        ImmutableDictionary.Create<string, SourceReading>(StringComparer.Ordinal));
+        ImmutableDictionary.Create<string, SourceReading>(StringComparer.Ordinal),
+        ImmutableDictionary.Create<string, IReadOnlyList<string>>(StringComparer.Ordinal));
 }
 
 /// <summary>The document a builder produced, or the problems that stopped it. Exactly one of the two is present.</summary>

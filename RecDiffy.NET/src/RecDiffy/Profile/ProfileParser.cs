@@ -52,6 +52,7 @@ internal static class ProfileParser
                 Culture = ReadCulture(root, "culture"),
                 StrictDateFormats = ReadStrictDateFormats(root, "strictDateFormats"),
                 SourceReadings = ReadSourceReadings(root).ToImmutableDictionary(StringComparer.Ordinal),
+                SourceColumns = ReadSourceColumns(root),
             };
         }
     }
@@ -81,6 +82,22 @@ internal static class ProfileParser
                 .Where(pair => pair.Reading is not { Culture: null, StrictDateFormats: null })
                 .ToDictionary(pair => pair.Side, pair => pair.Reading, StringComparer.Ordinal)
             : new Dictionary<string, SourceReading>(StringComparer.Ordinal);
+
+    // A side that has a columns member declares its columns, even when the list is empty. A side without one declares none.
+    private static ImmutableDictionary<string, IReadOnlyList<string>> ReadSourceColumns(JsonElement root) =>
+        root.TryGetProperty("sources", out var sources) && sources.ValueKind is JsonValueKind.Object
+            ? sources.EnumerateObject()
+                .Where(property => property.Value.ValueKind is JsonValueKind.Object && property.Value.TryGetProperty("columns", out _))
+                .ToImmutableDictionary(
+                    property => property.Name,
+                    property => ReadColumns(property.Value.GetProperty("columns"), $"sources.{property.Name}.columns"),
+                    StringComparer.Ordinal)
+            : ImmutableDictionary<string, IReadOnlyList<string>>.Empty.WithComparers(StringComparer.Ordinal);
+
+    private static IReadOnlyList<string> ReadColumns(JsonElement columns, string location) =>
+        columns is { ValueKind: JsonValueKind.Array } && columns.EnumerateArray().All(item => item.ValueKind is JsonValueKind.String)
+            ? [.. columns.EnumerateArray().Select(item => item.GetString() ?? "")]
+            : throw new ProfileCompileException([new ProfileError("InvalidParameter", $"{location} must be an array of column names (strings).")]);
 
     private static IEnumerable<ProfileError> Require(JsonElement element, string name) =>
         element.TryGetProperty(name, out _) ? [] : [new ProfileError("MissingParameter", $"{name} is required.")];

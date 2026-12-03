@@ -127,6 +127,18 @@ RecDiffy.IReconciliationResult :: property public RecDiffy.Results.RunSummary Su
 RecDiffy.IReconciliationResult :: property public System.Collections.Immutable.ImmutableArray<RecDiffy.Results.ResultEntry> Entries { get; }
 RecDiffy.IReconciliationResult :: property public System.Collections.Immutable.ImmutableArray<RecDiffy.Results.RowResult> Rows { get; }
 RecDiffy.IReconciliationResult :: type public interface
+RecDiffy.InputError :: constructor public (string Code, string Message)
+RecDiffy.InputError :: method public RecDiffy.InputError <Clone>$()
+RecDiffy.InputError :: method public bool Equals(RecDiffy.InputError? other)
+RecDiffy.InputError :: method public override bool Equals(object? obj)
+RecDiffy.InputError :: method public override int GetHashCode()
+RecDiffy.InputError :: method public override string ToString()
+RecDiffy.InputError :: method public static bool op_Equality(RecDiffy.InputError? left, RecDiffy.InputError? right)
+RecDiffy.InputError :: method public static bool op_Inequality(RecDiffy.InputError? left, RecDiffy.InputError? right)
+RecDiffy.InputError :: method public void Deconstruct(out string Code, out string Message)
+RecDiffy.InputError :: property public string Code { get; init; }
+RecDiffy.InputError :: property public string Message { get; init; }
+RecDiffy.InputError :: type public sealed class implements System.IEquatable<RecDiffy.InputError>
 RecDiffy.InvariantFormatting :: method public static string ToInvariant<T>(this T value) where T : System.IFormattable
 RecDiffy.InvariantFormatting :: method public static string ToInvariant<T>(this T value, string? format) where T : System.IFormattable
 RecDiffy.InvariantFormatting :: type public static class
@@ -888,6 +900,9 @@ RecDiffy.SideBuilder :: method public RecDiffy.SideBuilder Rule(RecDiffy.Rules.R
 RecDiffy.SideBuilder :: method public RecDiffy.SideBuilder Rule(RecDiffy.Rules.RulePhase phase, string name, System.Collections.Generic.IReadOnlyDictionary<string, string>? strings = null, System.Collections.Generic.IReadOnlyDictionary<string, System.Collections.Generic.IReadOnlyList<string>>? lists = null, System.Collections.Generic.IReadOnlyDictionary<string, System.Collections.Generic.IReadOnlyDictionary<string, string>>? maps = null, RecDiffy.WhenClause? when = null)
 RecDiffy.SideBuilder :: property public static RecDiffy.SideBuilder Empty { get; }
 RecDiffy.SideBuilder :: type public sealed class
+RecDiffy.SourceInputException :: constructor public (System.Collections.Generic.IReadOnlyList<RecDiffy.InputError> errors)
+RecDiffy.SourceInputException :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.InputError> Errors { get; }
+RecDiffy.SourceInputException :: type public sealed class extends System.Exception
 RecDiffy.SourceMap<T> :: constructor public ()
 RecDiffy.SourceMap<T> :: method public RecDiffy.SourceMap<T> Date(string column, System.Func<T, System.DateOnly?> read)
 RecDiffy.SourceMap<T> :: method public RecDiffy.SourceMap<T> Decimal(string column, System.Func<T, decimal?> read)
