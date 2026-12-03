@@ -12,7 +12,7 @@ internal static class ProfileCompiler
     // server is the culture a side that declares none is read with, for every run of the compiled profile.
     public static CompileOutcome Compile(ProfileDocument document, RuleRegistry registry, CultureInfo server)
     {
-        var formatErrors = document.FormatVersion == 1
+        var formatErrors = document.FormatVersion is 1 or 2
             ? []
             : new[] { new ProfileError("UnsupportedFormat", $"formatVersion {document.FormatVersion.ToInvariant()} is not accepted.") };
         var duplicateErrors = document.Fields
@@ -26,7 +26,7 @@ internal static class ProfileCompiler
             .ToArray();
         // ToImmutableDictionary throws on a repeated name, so DuplicateField has to be returned before FieldSchema is built.
         if (duplicateErrors.Length > 0)
-            return new CompileOutcome(null, [.. formatErrors, .. duplicateErrors, .. scaleErrors]);
+            return new CompileOutcome(null, [.. formatErrors, .. duplicateErrors, .. scaleErrors, .. StrictProfile.EarlyErrors(document)]);
 
         var schema = new FieldSchema(document.Fields);
         var readings = SideReadings.Resolve(document, server);
@@ -43,14 +43,14 @@ internal static class ProfileCompiler
         var conditionErrors = ValidateConditions(document);
         var attributionErrors = AttributionValidation.Validate(document, schema, registry.Attributions);
         var columnErrors = SourceColumnCheck.Validate(document);
-        ProfileError[] errors = [.. formatErrors, .. duplicateErrors, .. scaleErrors, .. readings.Errors, .. sides.Values.SelectMany(side => side.Errors), .. pathErrors, .. packageErrors, .. consolidationErrors, .. conditionErrors, .. attributionErrors, .. columnErrors];
+        ProfileError[] errors = [.. formatErrors, .. duplicateErrors, .. scaleErrors, .. readings.Errors, .. sides.Values.SelectMany(side => side.Errors), .. pathErrors, .. packageErrors, .. consolidationErrors, .. conditionErrors, .. attributionErrors, .. columnErrors, .. StrictProfile.Errors(document, registry, sides)];
         return errors.Length == 0
             ? new CompileOutcome(
-                new CompiledProfile(document.ProfileId, document.Version, document.FormatVersion, Hash(document), document, SideRules(sides, "left"), SideRules(sides, "right"))
+                PlanHash.ForVersion2(new CompiledProfile(document.ProfileId, document.Version, document.FormatVersion, Hash(document), document, SideRules(sides, "left"), SideRules(sides, "right"))
                 {
                     Reading = readings.Sides.ToImmutableDictionary(pair => pair.Key, pair => pair.Value.Stamp(), StringComparer.Ordinal),
                     Attributions = registry.Attributions,
-                },
+                }),
                 [])
             : new CompileOutcome(null, errors);
     }

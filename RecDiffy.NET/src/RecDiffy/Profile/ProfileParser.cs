@@ -27,41 +27,53 @@ internal static class ProfileParser
         using (document)
         {
             var log = new ProfileReadLog();
-            var root = log.Root(document.RootElement);
-            var errors = root.Kind == JsonValueKind.Object
-                ? ImmutableList<ProfileError>.Empty
-                : ImmutableList.Create(new ProfileError("InvalidJson", "Profile root must be an object."));
-            if (errors.Count > 0)
-                throw new ProfileCompileException(errors);
-
-            errors = errors
-                .AddRange(Require(root, "formatVersion"))
-                .AddRange(Require(root, "profileId"))
-                .AddRange(Require(root, "version"))
-                .AddRange(root.TryGet("fields", out _) ? [] : [new ProfileError("MissingParameter", "fields is required.")])
-                .AddRange(root.TryGet("paths", out _) ? [] : [new ProfileError("MissingParameter", "paths is required.")]);
-            if (errors.Count > 0)
-                throw new ProfileCompileException(errors);
-
-            return new ProfileDocument
+            try
             {
-                FormatVersion = root.Get("formatVersion").Element.GetInt32(),
-                ProfileId = root.Get("profileId").Text(),
-                Version = root.Get("version").Text(),
-                Midpoint = ReadMidpoint(root),
-                Fields = ReadFields(root),
-                Normalization = ReadNormalization(root),
-                Paths = ReadPaths(root),
-                SourceKeys = ReadSourceKeys(root),
-                Limits = ReadLimits(root),
-                Consolidation = ReadConsolidation(root),
-                Culture = ReadCulture(root, "culture"),
-                StrictDateFormats = ReadStrictDateFormats(root, "strictDateFormats"),
-                SourceReadings = ReadSourceReadings(root).ToImmutableDictionary(StringComparer.Ordinal),
-                SourceColumns = ReadSourceColumns(root),
-                Diagnostics = log.Report(document.RootElement),
-            };
+                return Read(document, log);
+            }
+            catch (Exception exception) when (StrictReading.Refuses(exception, document.RootElement))
+            {
+                throw StrictReading.Refusal(exception, log);
+            }
         }
+    }
+
+    private static ProfileDocument Read(JsonDocument document, ProfileReadLog log)
+    {
+        var root = log.Root(document.RootElement);
+        var errors = root.Kind == JsonValueKind.Object
+            ? ImmutableList<ProfileError>.Empty
+            : ImmutableList.Create(new ProfileError("InvalidJson", "Profile root must be an object."));
+        if (errors.Count > 0)
+            throw new ProfileCompileException(errors);
+
+        errors = errors
+            .AddRange(Require(root, "formatVersion"))
+            .AddRange(Require(root, "profileId"))
+            .AddRange(Require(root, "version"))
+            .AddRange(root.TryGet("fields", out _) ? [] : [new ProfileError("MissingParameter", "fields is required.")])
+            .AddRange(root.TryGet("paths", out _) ? [] : [new ProfileError("MissingParameter", "paths is required.")]);
+        if (errors.Count > 0)
+            throw new ProfileCompileException(errors);
+
+        var read = new ProfileDocument
+        {
+            FormatVersion = root.Get("formatVersion").Element.GetInt32(),
+            ProfileId = root.Get("profileId").Text(),
+            Version = root.Get("version").Text(),
+            Midpoint = ReadMidpoint(root),
+            Fields = ReadFields(root),
+            Normalization = ReadNormalization(root),
+            Paths = ReadPaths(root),
+            SourceKeys = ReadSourceKeys(root),
+            Limits = ReadLimits(root),
+            Consolidation = ReadConsolidation(root),
+            Culture = ReadCulture(root, "culture"),
+            StrictDateFormats = ReadStrictDateFormats(root, "strictDateFormats"),
+            SourceReadings = ReadSourceReadings(root).ToImmutableDictionary(StringComparer.Ordinal),
+            SourceColumns = ReadSourceColumns(root),
+        };
+        return StrictReading.Finish(read, log, document.RootElement);
     }
 
     private static string? ReadCulture(ProfileNode element, string location) =>
@@ -206,16 +218,16 @@ internal static class ProfileParser
         when.TryGet("in", out var inn) ? [.. inn.Items().Select(item => item.Text())] : null);
 
     private static IReadOnlyList<PathDeclaration> ReadPaths(ProfileNode root) =>
-        [.. root.Get("paths").Items().Select(ReadPath)];
+        [.. root.Get("paths").Items().Select(path => ReadPath(path, root.Get("formatVersion").Element.GetInt32() is 2))];
 
-    private static PathDeclaration ReadPath(ProfileNode path) => new(
+    private static PathDeclaration ReadPath(ProfileNode path, bool combines) => new(
         path.Get("id").Text(),
         new RouteDeclaration(
             path.Get("route").Get("rule").Text(),
             Optional(path.Get("route"), "field"),
             Optional(path.Get("route"), "equals")),
         path.TryGet("passes", out var passes) ? [.. passes.Items().Select(ReadPass)] : [],
-        path.TryGet("diff", out var diff) ? ReadDiff(diff) : null);
+        path.TryGet("diff", out var diff) ? ReadDiff(diff, combines) : null);
 
     private static PassDeclaration ReadPass(ProfileNode pass) => new(
         pass.Get("id").Text(),
@@ -226,15 +238,19 @@ internal static class ProfileParser
         Optional(pass, "many"),
         pass.TryGet("maxGroupSize", out var size) ? size.Element.GetInt32() : null);
 
-    private static DiffDeclaration ReadDiff(ProfileNode diff) => new(
+    private static DiffDeclaration ReadDiff(ProfileNode diff, bool combines) => new(
         diff.TryGet("fields", out var fields)
-            ? fields.Members().ToImmutableDictionary(property => property.Name, property => ReadFieldDiff(property.Value), StringComparer.Ordinal)
+            ? fields.Members().ToImmutableDictionary(property => property.Name, property => ReadFieldDiff(property.Value, combines), StringComparer.Ordinal)
             : ImmutableDictionary<string, FieldDiffDeclaration>.Empty);
 
-    private static FieldDiffDeclaration ReadFieldDiff(ProfileNode field) => new(
+    // The combine member is read only in a profile of format version 2. In version 1 it is an unknown member, reported and ignored.
+    private static FieldDiffDeclaration ReadFieldDiff(ProfileNode field, bool combines) => new(
         field.TryGet("tolerance", out var tolerance) ? ReadTolerance(tolerance) : new ToleranceDeclaration("Exact", null, null, null, null),
         Optional(field, "attributed"),
-        field.TryGet("applicableWhen", out var when) ? ReadWhen(when) : null);
+        field.TryGet("applicableWhen", out var when) ? ReadWhen(when) : null)
+    {
+        Combine = combines ? Optional(field, "combine") : null,
+    };
 
     // Kind is the first hit among both bounds, absolute, relative, attributed, then days.
     // A days value beside an absolute bound stays stored and does not set the kind.

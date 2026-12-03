@@ -18,9 +18,10 @@ internal static class Intake
         ArgumentNullException.ThrowIfNull(right);
         ArgumentNullException.ThrowIfNull(reference);
         // instrument.resolve is not in v1 (#259): no rule reads RowContext.Instruments, so no identifier master is built.
+        var evidenced = profile.FormatVersion is 2;
         return (
-            NormalizeSide(left, profile.LeftRules, ActionField(profile, "left"), reference),
-            NormalizeSide(right, profile.RightRules, ActionField(profile, "right"), reference));
+            NormalizeSide(left, profile.LeftRules, ActionField(profile, "left"), reference, evidenced),
+            NormalizeSide(right, profile.RightRules, ActionField(profile, "right"), reference, evidenced));
     }
 
     private static string? ActionField(CompiledProfile profile, string side) =>
@@ -31,25 +32,42 @@ internal static class Intake
         IReadOnlyList<RawRecord> rows,
         IReadOnlyList<CompiledRule> rules,
         string? actionField,
-        ReferenceDataSet reference) =>
-        [.. rows.Where(row => row.MissingKey).Select(row => QuarantineMissing(row, rules, actionField, reference)), .. Collapse(rows.Where(row => row.MissingKey is false).ToArray()).Select(group => Normalize(group, rules, actionField, reference))];
+        ReferenceDataSet reference,
+        bool evidenced) =>
+        [.. rows.Where(row => row.MissingKey).Select(row => QuarantineMissing(row, rules, actionField, reference, evidenced)), .. Collapse(rows.Where(row => row.MissingKey is false).ToArray()).Select(group => Normalize(group, rules, actionField, reference, evidenced))];
 
-    private static IntakeRow Normalize(DuplicateGroup group, IReadOnlyList<CompiledRule> rules, string? actionField, ReferenceDataSet reference) =>
-        group.Conflict ? Quarantine(group, rules, actionField, reference) : Accept(group, rules, actionField, reference);
+    private static IntakeRow Normalize(DuplicateGroup group, IReadOnlyList<CompiledRule> rules, string? actionField, ReferenceDataSet reference, bool evidenced) =>
+        group.Conflict ? Quarantine(group, rules, actionField, reference, evidenced) : Accept(group, rules, actionField, reference, evidenced);
 
     // A warning does not quarantine the row. Any Invalid diagnostic does.
-    private static IntakeRow Accept(DuplicateGroup group, IReadOnlyList<CompiledRule> rules, string? actionField, ReferenceDataSet reference)
+    private static IntakeRow Accept(DuplicateGroup group, IReadOnlyList<CompiledRule> rules, string? actionField, ReferenceDataSet reference, bool evidenced)
     {
-        var context = Warn(Apply(group.Row, rules, actionField, reference), group.Members.Count);
+        var context = Warn(Apply(group.Row, rules, actionField, reference, evidenced), group.Members.Count);
         return new IntakeRow(group.Members, context, context.Diagnostics.Any(diagnostic => diagnostic.Severity == DiagnosticSeverity.Invalid));
     }
 
     private static RowContext Warn(RowContext row, int copies) =>
         copies > 1 ? row.Diagnose("DuplicateRowCollapsed", DiagnosticSeverity.Warning, "duplicates", null, row.RowKey) : row;
 
-    private static RowContext Apply(RawRecord row, IReadOnlyList<CompiledRule> rules, string? actionField, ReferenceDataSet reference) =>
-        rules.Aggregate(Start(row, reference), (current, rule) =>
-            SkipOnCancel(rule, current, actionField) || !WhenMatcher.Holds(rule.When, current) ? current : Invoke(rule, current));
+    private static RowContext Apply(RawRecord row, IReadOnlyList<CompiledRule> rules, string? actionField, ReferenceDataSet reference, bool evidenced) =>
+        rules.Aggregate(Start(row, reference), evidenced
+            ? (current, rule) => SkipOnCancel(rule, current, actionField) ? current : Gated(rule, current)
+            : (current, rule) => SkipOnCancel(rule, current, actionField) || !WhenMatcher.Holds(rule.When, current) ? current : Invoke(rule, current));
+
+    // Version 2: a rule's condition is true, false or unknown. When it is unknown the engine cannot know whether the rule's value
+    // belongs on this row, so the rule does not run and writes an unknown into each field it writes (model 4.6).
+    private static RowContext Gated(CompiledRule rule, RowContext row) =>
+        WhenTruth.Of(rule.When, row) switch
+        {
+            Truth.Yes => Invoke(rule, row),
+            Truth.No => row,
+            _ => rule.Rule.Writes.Aggregate(row, (current, write) => current.Write(
+                write.Name,
+                CanonicalCell.Null(current.Values.TryGetValue(write.Name, out var held) ? held.Type : FieldType.Text, EmptyReason.ConditionUnknown),
+                rule.Rule.RuleId,
+                null,
+                null)),
+        };
 
     // Spec v3 §3.3: a cancel event (CANC) carries only a lifecycle event and skips the trade rules.
     private static bool SkipOnCancel(CompiledRule rule, RowContext row, string? actionField) =>
@@ -69,19 +87,19 @@ internal static class Intake
 
     // A keyless row is normalized like any row, so lifecycle can read its action and target and quarantine the chain it
     // names (spec v3 §5.1 rule 5; #215). It is quarantined for its missing key alone, so no rule's code is kept (§3.4).
-    private static IntakeRow QuarantineMissing(RawRecord row, IReadOnlyList<CompiledRule> rules, string? actionField, ReferenceDataSet reference) =>
+    private static IntakeRow QuarantineMissing(RawRecord row, IReadOnlyList<CompiledRule> rules, string? actionField, ReferenceDataSet reference, bool evidenced) =>
         new(
             [row.Ref],
-            (Apply(row, rules, actionField, reference) with { Diagnostics = [] })
+            (Apply(row, rules, actionField, reference, evidenced) with { Diagnostics = [] })
                 .Diagnose("MissingKey", DiagnosticSeverity.Invalid, "intake", null, null),
             true);
 
     // A conflicting copy is normalized like any row, so lifecycle can read its action and target and quarantine its
     // whole chain (spec v3 §3.2, §5.1 rule 5; #163). The copy itself is quarantined with one DuplicateConflict.
-    private static IntakeRow Quarantine(DuplicateGroup group, IReadOnlyList<CompiledRule> rules, string? actionField, ReferenceDataSet reference) =>
+    private static IntakeRow Quarantine(DuplicateGroup group, IReadOnlyList<CompiledRule> rules, string? actionField, ReferenceDataSet reference, bool evidenced) =>
         new(
             group.Members,
-            Apply(group.Row, rules, actionField, reference).Diagnose("DuplicateConflict", DiagnosticSeverity.Invalid, "duplicates", null, group.Row.Ref.RowKey),
+            Apply(group.Row, rules, actionField, reference, evidenced).Diagnose("DuplicateConflict", DiagnosticSeverity.Invalid, "duplicates", null, group.Row.Ref.RowKey),
             true);
 
     private static IReadOnlyList<DuplicateGroup> Collapse(IReadOnlyList<RawRecord> rows) =>

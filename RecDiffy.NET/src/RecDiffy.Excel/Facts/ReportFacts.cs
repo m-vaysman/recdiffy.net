@@ -58,6 +58,7 @@ internal sealed record DiffFact(
     {
         (false, _) => DiffState.Attributed,
         (true, FieldOutcome.WithinTolerance) => DiffState.Tolerance,
+        (true, FieldOutcome.Unresolved) => DiffState.Unresolved,
         _ => DiffState.Break,
     };
 }
@@ -67,6 +68,7 @@ internal enum DiffState
     Break,
     Tolerance,
     Attributed,
+    Unresolved,
 }
 
 // An open item is an engine entry (a break, or an unmatched, unrouted, ambiguous or search-incomplete entry) or a row the engine left without

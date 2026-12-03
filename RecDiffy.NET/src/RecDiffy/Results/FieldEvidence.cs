@@ -16,6 +16,9 @@ public enum EvidenceState
 
     /// <summary>An attribution accounted for a measured difference, so the field is not among the entry's differences. <see cref="FieldEvidence.Attribution"/> names it and <see cref="FieldEvidence.AttributedTo"/> its roots.</summary>
     Explained,
+
+    /// <summary>Profile format version 2 only. The entry combines several rows on a side, and the profile declares no way to combine this field, so it was left out of the comparison. Nothing is claimed about it.</summary>
+    NotCombined,
 }
 
 /// <summary>

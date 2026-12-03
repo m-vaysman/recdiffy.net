@@ -28,7 +28,7 @@ internal static class SideBySideCompare
         var rows = context.Facts.Entries
             .Where(entry => entry.IsMatched && entry.Entry.Outcome is not FieldOutcome.Exact)
             .Where(entry => entry.Entry.Diffs.Any(diff => diff.Field.Name != currencyField))
-            .OrderBy(entry => entry.Entry.Outcome is FieldOutcome.Break ? 0 : 1)
+            .OrderBy(entry => entry.Entry.Outcome switch { FieldOutcome.Break => 0, FieldOutcome.Unresolved => 1, _ => 2 })
             .ThenBy(entry => entry.Id, StringComparer.Ordinal)
             .ToImmutableArray();
         var splits = context.Facts.Entries.Where(entry => entry.CurrencySplit || entry.Entry.Diffs.Any(diff => diff.Field.Name == currencyField)).ToImmutableArray();
@@ -100,7 +100,7 @@ internal static class SideBySideCompare
         bool netCash)
     {
         var diffs = context.Facts.DiffsByEntry[entry.Id].ToImmutableDictionary(diff => diff.Field, StringComparer.Ordinal);
-        var outcome = entry.Entry.Outcome is FieldOutcome.Break ? Styles.RootBreak : Styles.WithinTolerance;
+        var outcome = entry.Entry.Outcome switch { FieldOutcome.Break => Styles.RootBreak, FieldOutcome.Unresolved => Styles.Consequence, _ => Styles.WithinTolerance };
         var netColumn = 8 + 2 * fields.IndexOf(ReportRole.NetCash);
         return sheet
             .Put(row, 1, entry.Short)
@@ -131,6 +131,7 @@ internal static class SideBySideCompare
     {
         DiffState.Break => Styles.RootBreak,
         DiffState.Tolerance => Styles.WithinTolerance,
+        DiffState.Unresolved => Styles.Consequence,
         _ => Styles.Consequence,
     };
 }

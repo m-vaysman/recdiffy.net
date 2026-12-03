@@ -40,7 +40,7 @@ internal static class RawVsNormalized
             ? [.. oneToOne.Where(entry => selected.Any(id => entry.Id.StartsWith(id, StringComparison.OrdinalIgnoreCase)))]
             : [.. oneToOne
                 .Where(entry => entry.Entry.Outcome is not FieldOutcome.Exact || Changed(context, entry).Any())
-                .OrderBy(entry => entry.Entry.Outcome switch { FieldOutcome.Break => 0, FieldOutcome.WithinTolerance => 1, _ => 2 })
+                .OrderBy(entry => entry.Entry.Outcome switch { FieldOutcome.Break => 0, FieldOutcome.Unresolved => 1, FieldOutcome.WithinTolerance => 2, _ => 3 })
                 .ThenBy(entry => entry.Id, StringComparer.Ordinal)
                 .Take(context.Options.MaxCards)];
     }
@@ -110,6 +110,8 @@ internal static class RawVsNormalized
         {
             FieldOutcome.Break => $"break on {string.Join(", ", entry.RootFields)}",
             FieldOutcome.WithinTolerance => $"within tolerance on {string.Join(", ", entryDiffs.Where(diff => diff.State is DiffState.Tolerance).Select(diff => diff.Field))}",
+            FieldOutcome.Unresolved => $"unresolved on {string.Join(", ", entryDiffs.Where(diff => diff.State is DiffState.Unresolved).Select(diff => diff.Field))}",
+            FieldOutcome.NothingCompared => "nothing compared",
             _ => $"exact after {steps.Length} normalization step{(steps.Length == 1 ? "" : "s")}",
         };
         var raw = row + 1;

@@ -22,6 +22,7 @@ internal static class ResultBuilder
     {
         var jobs = routed.SelectMany(item => item.Match.Committed.Select(group => (item.Path, Group: group))).ToArray();
         var use = FieldUse.Of(profile.Document);
+        var evidenced = profile.FormatVersion is 2;
         var built = new (ResultEntry Entry, RowContext Left, RowContext Right)[jobs.Length];
         var degree = options.MaxDegreeOfParallelism is int chosen and > 1 ? chosen : 1;
         if (degree == 1 || jobs.Length < 2)
@@ -29,7 +30,7 @@ internal static class ResultBuilder
             for (var index = 0; index < jobs.Length; index++)
             {
                 cancellation.ThrowIfCancellationRequested();
-                var plan = DiffPlan.From(jobs[index].Path, profile.Document.Fields, profile.Document.Midpoint, profile.Attributions);
+                var plan = DiffPlan.From(jobs[index].Path, profile.Document.Fields, profile.Document.Midpoint, profile.Attributions, evidenced);
                 built[index] = Matched(jobs[index].Path, jobs[index].Group, plan, EqualByConstruction(jobs[index].Path, jobs[index].Group.PassId), use);
             }
         }
@@ -41,7 +42,7 @@ internal static class ResultBuilder
                 new ParallelOptions { MaxDegreeOfParallelism = degree, CancellationToken = cancellation },
                 index =>
                 {
-                    var plan = DiffPlan.From(jobs[index].Path, profile.Document.Fields, profile.Document.Midpoint, profile.Attributions);
+                    var plan = DiffPlan.From(jobs[index].Path, profile.Document.Fields, profile.Document.Midpoint, profile.Attributions, evidenced);
                     built[index] = Matched(jobs[index].Path, jobs[index].Group, plan, EqualByConstruction(jobs[index].Path, jobs[index].Group.PassId), use);
                 });
         }
@@ -78,13 +79,16 @@ internal static class ResultBuilder
     // An empty diff list is Exact. NotCompared fields are absent from that list and do not lower the outcome.
     private static (ResultEntry Entry, RowContext Left, RowContext Right) Matched(PathDeclaration path, CommittedMatch group, DiffPlan plan, IReadOnlySet<string> equal, FieldUse use)
     {
-        var left = Aggregate(group.Left, plan, equal, use);
-        var right = Aggregate(group.Right, plan, equal, use);
-        var examined = FieldDiffer.Examine(left, right, plan);
+        var declared = plan.Evidenced ? Combining.Of(plan, path, group.PassId) : null;
+        var left = Aggregate(group.Left, plan, equal, use, declared);
+        var right = Aggregate(group.Right, plan, equal, use, declared);
+        var examined = FieldDiffer.Examine(left, right, plan.Evidenced ? ForEntry(plan, path, group, left, right) : plan);
         var diffs = examined.Diffs;
-        var outcome = diffs.Any(diff => diff.Outcome == FieldOutcome.Break)
-            ? FieldOutcome.Break
-            : diffs.Any(diff => diff.Outcome == FieldOutcome.WithinTolerance) ? FieldOutcome.WithinTolerance : FieldOutcome.Exact;
+        var outcome = plan.Evidenced
+            ? EvidenceVerdict.Of(diffs, examined.Substantive)
+            : diffs.Any(diff => diff.Outcome == FieldOutcome.Break)
+                ? FieldOutcome.Break
+                : diffs.Any(diff => diff.Outcome == FieldOutcome.WithinTolerance) ? FieldOutcome.WithinTolerance : FieldOutcome.Exact;
         var members = Members(group.Left, group.Right);
         var id = Identify(members);
         return (
@@ -105,6 +109,17 @@ internal static class ResultBuilder
             },
             left,
             right);
+    }
+
+    // Version 2: the plan one entry is compared under. The fields the committing pass matched on are marked as equal by
+    // construction, and it knows what members that disagree on a text hold.
+    private static DiffPlan ForEntry(DiffPlan plan, PathDeclaration path, CommittedMatch group, RowContext left, RowContext right)
+    {
+        var matchedOn = ByConstruction.Fields(path, group.PassId);
+        var combining = group.Left.Count > 1 || group.Right.Count > 1;
+        var declared = Combining.Of(plan, path, group.PassId);
+        DiffStep[] steps = [.. plan.Steps.Select(step => matchedOn.Contains(step.Field.Name) ? step with { ByConstruction = true } : combining && declared.Declares(step.Field.Name) is false ? step with { NotCombined = true } : step)];
+        return plan.ForEntry(steps, MemberReadings.Of(group.Left, left, plan), MemberReadings.Of(group.Right, right, plan));
     }
 
     // The trail key a person reads is the value form of the pass's key fields (#338, R2), never the encoded key.
@@ -242,12 +257,14 @@ internal static class ResultBuilder
     // that disagree make it unknown, with MembersDisagree when the run uses the field. The base is the member with the
     // lowest row key, so allocation order never decides (#167). The base keeps only the raw columns every member agrees on,
     // so a condition on a raw column never reads the base member's own column (#236).
-    private static RowContext Aggregate(IReadOnlyList<ConsolidatedRow> rows, DiffPlan plan, IReadOnlySet<string> equal, FieldUse use)
+    private static RowContext Aggregate(IReadOnlyList<ConsolidatedRow> rows, DiffPlan plan, IReadOnlySet<string> equal, FieldUse use, Combining? declared = null)
     {
         if (rows.Count == 1)
             return rows[0].Context;
         RowContext[] contexts = [.. rows.Select(row => row.Context).OrderBy(context => context.RowKey, StringComparer.Ordinal)];
-        DiffStep[] summed = [.. plan.Steps.Where(step => step.Field.Type == FieldType.Decimal && equal.Contains(step.Field.Name) is false)];
+        DiffStep[] summed = [.. plan.Steps.Where(step => step.Field.Type == FieldType.Decimal && equal.Contains(step.Field.Name) is false && (declared is null || declared.Sum.Contains(step.Field.Name)))];
+        var unsummed = declared is null ? [] : plan.Steps.Where(step => declared.Declares(step.Field.Name) is false && equal.Contains(step.Field.Name) is false).Select(step => step.Field.Name).ToHashSet(StringComparer.Ordinal);
+        var quiet = declared is null ? use : use with { IsUsed = name => unsummed.Contains(name) is false && use.IsUsed(name) };
         var summedNames = summed.Select(step => step.Field.Name).ToHashSet(StringComparer.Ordinal);
         var start = contexts[0] with { Raw = AgreedRaw(contexts) };
         var warned = DisagreeingRawColumns(contexts, start.Raw, use)
@@ -257,7 +274,7 @@ internal static class ResultBuilder
             .Distinct(StringComparer.Ordinal)
             .Where(field => summedNames.Contains(field) is false)
             .Order(StringComparer.Ordinal)
-            .Aggregate(warned, (current, field) => Settle(current, field, contexts, use));
+            .Aggregate(warned, (current, field) => Settle(current, field, contexts, quiet));
         return summed.Aggregate(settled, (current, step) => Sum(current, step, contexts, plan.Midpoint));
     }
 
@@ -409,6 +426,8 @@ internal static class ResultBuilder
         private readonly int[] _explained = new int[names.Length];
         private readonly int[] _within = new int[names.Length];
         private readonly int[] _breaks = new int[names.Length];
+        private readonly int[] _unresolved = new int[names.Length];
+        private readonly int[] _notCombined = new int[names.Length];
         private int _pairs;
 
         public void Add(ResultEntry entry)
@@ -423,6 +442,7 @@ internal static class ResultBuilder
                         EvidenceState.BlankOnBoth => _blank,
                         EvidenceState.UnknownOnBoth => _unknown,
                         EvidenceState.SkippedByCondition => _skipped,
+                        EvidenceState.NotCombined => _notCombined,
                         _ => _explained,
                     };
                     column[at]++;
@@ -432,7 +452,7 @@ internal static class ResultBuilder
             foreach (var diff in entry.Diffs)
             {
                 if (_index.TryGetValue(diff.Field.Name, out var at))
-                    (diff.Outcome is FieldOutcome.WithinTolerance ? _within : _breaks)[at]++;
+                    (diff.Outcome switch { FieldOutcome.WithinTolerance => _within, FieldOutcome.Unresolved => _unresolved, _ => _breaks })[at]++;
             }
         }
 
@@ -440,14 +460,18 @@ internal static class ResultBuilder
             pathId,
             name,
             _pairs,
-            _pairs - _skipped[at],
-            _pairs - _blank[at] - _unknown[at] - _skipped[at] - _explained[at] - _within[at] - _breaks[at],
+            _pairs - _skipped[at] - _notCombined[at],
+            _pairs - _blank[at] - _unknown[at] - _skipped[at] - _notCombined[at] - _explained[at] - _within[at] - _breaks[at] - _unresolved[at],
             _blank[at],
             _unknown[at],
             _skipped[at],
             _explained[at],
             _within[at],
-            _breaks[at]));
+            _breaks[at])
+        {
+            Unresolved = _unresolved[at],
+            NotCombined = _notCombined[at],
+        });
     }
 
     // LeftOnly and RightOnly count entries, so they exclude unrouted rows and rows excluded as Invalid that still show as LeftOnly or RightOnly in Rows.
@@ -461,7 +485,11 @@ internal static class ResultBuilder
         entries.Count(entry => entry.Alignment == Alignment.Ambiguous),
         entries.Count(entry => entry.Alignment == Alignment.SearchIncomplete),
         rows.Count(row => row.Disposition == Disposition.Quarantined),
-        rows.Count(row => row.Disposition == Disposition.Suppressed));
+        rows.Count(row => row.Disposition == Disposition.Suppressed))
+    {
+        UnresolvedEntries = entries.Count(entry => entry.Outcome == FieldOutcome.Unresolved),
+        NothingComparedEntries = entries.Count(entry => entry.Alignment == Alignment.Matched && entry.Outcome == FieldOutcome.NothingCompared),
+    };
 
     // The package version is the informational version without its build metadata: the assembly version drops the
     // prerelease label, so every 1.2.0 preview would report 1.2.0.0. A missing informational version falls back to the

@@ -100,4 +100,8 @@ public sealed record PassPlan(
 /// <param name="Tolerance">The tolerance. A field the path does not declare is <c>Exact</c>.</param>
 /// <param name="ApplicableWhen">The condition under which the field is compared, or null when it always is.</param>
 /// <param name="Attribution">The name of the attribution that explains a difference, or null when there is none.</param>
-public sealed record ComparedFieldPlan(FieldDeclaration Field, ToleranceDeclaration Tolerance, WhenClause? ApplicableWhen, string? Attribution);
+public sealed record ComparedFieldPlan(FieldDeclaration Field, ToleranceDeclaration Tolerance, WhenClause? ApplicableWhen, string? Attribution)
+{
+    /// <summary>Format version 2: how the field's value is obtained when an entry combines rows, <c>sum</c> or <c>same</c>, or null when the profile declares nothing.</summary>
+    public string? Combine { get; init; }
+}

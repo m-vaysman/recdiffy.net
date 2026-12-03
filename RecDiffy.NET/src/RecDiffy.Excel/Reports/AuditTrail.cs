@@ -26,6 +26,7 @@ internal static class AuditTrail
                 .OrderBy(entry => entry.Entry switch
                 {
                     { Outcome: FieldOutcome.Break } => 0,
+                    { Outcome: FieldOutcome.Unresolved } => 1,
                     { Outcome: FieldOutcome.WithinTolerance } => 1,
                     { Alignment: Alignment.Ambiguous or Alignment.SearchIncomplete } => 2,
                     { Alignment: Alignment.LeftOnly or Alignment.RightOnly } => 3,

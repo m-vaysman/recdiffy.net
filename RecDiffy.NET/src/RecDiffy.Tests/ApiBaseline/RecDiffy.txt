@@ -41,6 +41,7 @@ RecDiffy.ComparedFieldPlan :: property public RecDiffy.FieldDeclaration Field { 
 RecDiffy.ComparedFieldPlan :: property public RecDiffy.ToleranceDeclaration Tolerance { get; init; }
 RecDiffy.ComparedFieldPlan :: property public RecDiffy.WhenClause? ApplicableWhen { get; init; }
 RecDiffy.ComparedFieldPlan :: property public string? Attribution { get; init; }
+RecDiffy.ComparedFieldPlan :: property public string? Combine { get; init; }
 RecDiffy.ComparedFieldPlan :: type public sealed class implements System.IEquatable<RecDiffy.ComparedFieldPlan>
 RecDiffy.CompiledProfile :: property public RecDiffy.ProfileDocument Document { get; }
 RecDiffy.CompiledProfile :: property public RecDiffy.ProfilePlan Plan { get; }
@@ -129,6 +130,7 @@ RecDiffy.DiffDeclaration :: property public System.Collections.Generic.IReadOnly
 RecDiffy.DiffDeclaration :: type public sealed class implements System.IEquatable<RecDiffy.DiffDeclaration>
 RecDiffy.EmptyReason :: enum value BlankInSource = 1
 RecDiffy.EmptyReason :: enum value ColumnAbsent = 8
+RecDiffy.EmptyReason :: enum value ConditionUnknown = 9
 RecDiffy.EmptyReason :: enum value ErasedByRule = 3
 RecDiffy.EmptyReason :: enum value IncompleteSum = 6
 RecDiffy.EmptyReason :: enum value MembersDisagree = 5
@@ -163,6 +165,7 @@ RecDiffy.FieldDiffDeclaration :: method public void Deconstruct(out RecDiffy.Tol
 RecDiffy.FieldDiffDeclaration :: property public RecDiffy.ToleranceDeclaration Tolerance { get; init; }
 RecDiffy.FieldDiffDeclaration :: property public RecDiffy.WhenClause? ApplicableWhen { get; init; }
 RecDiffy.FieldDiffDeclaration :: property public string? Attributed { get; init; }
+RecDiffy.FieldDiffDeclaration :: property public string? Combine { get; init; }
 RecDiffy.FieldDiffDeclaration :: type public sealed class implements System.IEquatable<RecDiffy.FieldDiffDeclaration>
 RecDiffy.FieldId :: constructor public (string Name)
 RecDiffy.FieldId :: method public bool Equals(RecDiffy.FieldId other)
@@ -421,9 +424,11 @@ RecDiffy.ProfileDiagnosticCodes :: field public const string LenientEnum = "Leni
 RecDiffy.ProfileDiagnosticCodes :: field public const string NullValue = "NullValue"
 RecDiffy.ProfileDiagnosticCodes :: field public const string RepeatedMember = "RepeatedMember"
 RecDiffy.ProfileDiagnosticCodes :: field public const string ShadowedMember = "ShadowedMember"
+RecDiffy.ProfileDiagnosticCodes :: field public const string UncomparedField = "UncomparedField"
 RecDiffy.ProfileDiagnosticCodes :: field public const string UnknownMember = "UnknownMember"
 RecDiffy.ProfileDiagnosticCodes :: field public const string UnknownPhase = "UnknownPhase"
 RecDiffy.ProfileDiagnosticCodes :: field public const string UnknownSide = "UnknownSide"
+RecDiffy.ProfileDiagnosticCodes :: field public const string UnusedMember = "UnusedMember"
 RecDiffy.ProfileDiagnosticCodes :: field public const string WrongType = "WrongType"
 RecDiffy.ProfileDiagnosticCodes :: type public static class
 RecDiffy.ProfileDocument :: constructor [Obsolete("Constructors of types with required members are not supported in this version of your compiler.", true)] public ()
@@ -706,6 +711,7 @@ RecDiffy.Results.Disposition :: enum value Suppressed = 6
 RecDiffy.Results.Disposition :: type public enum : int
 RecDiffy.Results.EvidenceState :: enum value BlankOnBoth = 0
 RecDiffy.Results.EvidenceState :: enum value Explained = 3
+RecDiffy.Results.EvidenceState :: enum value NotCombined = 4
 RecDiffy.Results.EvidenceState :: enum value SkippedByCondition = 2
 RecDiffy.Results.EvidenceState :: enum value UnknownOnBoth = 1
 RecDiffy.Results.EvidenceState :: type public enum : int
@@ -735,10 +741,12 @@ RecDiffy.Results.FieldCoverage :: property public int BlankOnBoth { get; init; }
 RecDiffy.Results.FieldCoverage :: property public int Breaks { get; init; }
 RecDiffy.Results.FieldCoverage :: property public int Explained { get; init; }
 RecDiffy.Results.FieldCoverage :: property public int Measured { get; init; }
+RecDiffy.Results.FieldCoverage :: property public int NotCombined { get; init; }
 RecDiffy.Results.FieldCoverage :: property public int Pairs { get; init; }
 RecDiffy.Results.FieldCoverage :: property public int PlainAgreements { get; init; }
 RecDiffy.Results.FieldCoverage :: property public int SkippedByCondition { get; init; }
 RecDiffy.Results.FieldCoverage :: property public int UnknownOnBoth { get; init; }
+RecDiffy.Results.FieldCoverage :: property public int Unresolved { get; init; }
 RecDiffy.Results.FieldCoverage :: property public int WithinTolerance { get; init; }
 RecDiffy.Results.FieldCoverage :: property public string Field { get; init; }
 RecDiffy.Results.FieldCoverage :: property public string PathId { get; init; }
@@ -758,6 +766,7 @@ RecDiffy.Results.FieldDiff :: property public RecDiffy.Results.CanonicalValue Ri
 RecDiffy.Results.FieldDiff :: property public RecDiffy.Results.Delta Delta { get; init; }
 RecDiffy.Results.FieldDiff :: property public RecDiffy.Results.FieldOutcome Outcome { get; init; }
 RecDiffy.Results.FieldDiff :: property public RecDiffy.Results.ToleranceId Tolerance { get; init; }
+RecDiffy.Results.FieldDiff :: property public RecDiffy.Results.UnresolvedCause Cause { get; init; }
 RecDiffy.Results.FieldDiff :: property public System.Collections.Immutable.ImmutableArray<string> AttributedTo { get; init; }
 RecDiffy.Results.FieldDiff :: type public readonly struct implements System.IEquatable<RecDiffy.Results.FieldDiff>
 RecDiffy.Results.FieldEvidence :: constructor public (RecDiffy.FieldId Field, RecDiffy.Results.EvidenceState State, RecDiffy.EmptyReason Left, RecDiffy.EmptyReason Right)
@@ -779,6 +788,8 @@ RecDiffy.Results.FieldEvidence :: type public sealed class implements System.IEq
 RecDiffy.Results.FieldOutcome :: enum value Break = 3
 RecDiffy.Results.FieldOutcome :: enum value Exact = 1
 RecDiffy.Results.FieldOutcome :: enum value NotCompared = 0
+RecDiffy.Results.FieldOutcome :: enum value NothingCompared = 5
+RecDiffy.Results.FieldOutcome :: enum value Unresolved = 4
 RecDiffy.Results.FieldOutcome :: enum value WithinTolerance = 2
 RecDiffy.Results.FieldOutcome :: type public enum : int
 RecDiffy.Results.FilterSpec :: constructor public (string Field, string EqualsValue)
@@ -924,6 +935,8 @@ RecDiffy.Results.RunSummary :: constructor public (int Matched, int Exact, int W
 RecDiffy.Results.RunSummary :: method public RecDiffy.Results.RunSummary <Clone>$()
 RecDiffy.Results.RunSummary :: method public System.Collections.Immutable.ImmutableArray<RecDiffy.Results.FieldCoverage> Coverage()
 RecDiffy.Results.RunSummary :: method public bool Equals(RecDiffy.Results.RunSummary? other)
+RecDiffy.Results.RunSummary :: method public int NothingCompared()
+RecDiffy.Results.RunSummary :: method public int Unresolved()
 RecDiffy.Results.RunSummary :: method public override bool Equals(object? obj)
 RecDiffy.Results.RunSummary :: method public override int GetHashCode()
 RecDiffy.Results.RunSummary :: method public override string ToString()
@@ -1026,6 +1039,11 @@ RecDiffy.Results.ToleranceId :: method public static bool op_Inequality(RecDiffy
 RecDiffy.Results.ToleranceId :: method public void Deconstruct(out string Value)
 RecDiffy.Results.ToleranceId :: property public string Value { get; init; }
 RecDiffy.Results.ToleranceId :: type public readonly struct implements System.IEquatable<RecDiffy.Results.ToleranceId>
+RecDiffy.Results.UnresolvedCause :: enum value ApplicabilityUnknown = 2
+RecDiffy.Results.UnresolvedCause :: enum value EmptyValue = 1
+RecDiffy.Results.UnresolvedCause :: enum value None = 0
+RecDiffy.Results.UnresolvedCause :: enum value ToleranceUnknown = 3
+RecDiffy.Results.UnresolvedCause :: type public enum : int
 RecDiffy.RouteDeclaration :: constructor public (string Rule, string? Field, string? EqualsValue)
 RecDiffy.RouteDeclaration :: method public RecDiffy.RouteDeclaration <Clone>$()
 RecDiffy.RouteDeclaration :: method public bool Equals(RecDiffy.RouteDeclaration? other)

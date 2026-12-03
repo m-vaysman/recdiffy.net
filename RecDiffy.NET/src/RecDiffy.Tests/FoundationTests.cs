@@ -9,7 +9,7 @@ public class ProfileCompileTests
     {
         var errors = Compile("""
             {
-              "formatVersion": 2,
+              "formatVersion": 3,
               "profileId": "sample",
               "version": "1.0.0",
               "fields": [],
