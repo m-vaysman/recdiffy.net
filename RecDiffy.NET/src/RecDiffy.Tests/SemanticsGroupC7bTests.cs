@@ -257,8 +257,10 @@ public class SemanticsGroupC7bTests
         var registry = RuleRegistry.CreateCore();
         Assert.True(registry.TryGet("decimal.parse", out var registration));
 
-        Assert.IsType<CultureDecimalRule>(registration.CreateWithSettings(call, schema, RuleSettings.Invariant(MidpointMode.ToEven)));
-        Assert.IsType<ExactScaleDecimalRule>(registration.CreateWithSettings(call, schema, RuleSettings.Invariant(MidpointMode.ToEven) with { RefuseBeyondScale = true }));
+        Assert.IsType<SourceDecimalRule>(registration.CreateWithSettings(call, schema, RuleSettings.Invariant(MidpointMode.ToEven)));
+        Assert.IsType<SourceDecimalRule>(registration.CreateWithSettings(call, schema, RuleSettings.Invariant(MidpointMode.ToEven) with { RefuseBeyondScale = true }));
+        Assert.Empty(Apply(false, 2, "33.333").Diagnostics);
+        Assert.Equal("DecimalBeyondScale", Assert.Single(Apply(true, 2, "33.333").Diagnostics).Code);
     }
 
     [Fact]

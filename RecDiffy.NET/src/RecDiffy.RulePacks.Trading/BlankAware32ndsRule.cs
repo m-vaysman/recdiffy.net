@@ -3,7 +3,11 @@ using RecDiffy.Rules;
 
 namespace RecDiffy.RulePacks.Trading;
 
+// Replaced by SourceFrom32ndsRule (product issue 73): it rounds past the scale and reads the field before the column at run time. Nothing selects it.
+#pragma warning disable MA0182
+[Obsolete("Replaced by SourceFrom32ndsRule: rounds a 32nds price past the field's scale and reads the field before the column at run time. See product issue 73.")]
 internal sealed class BlankAware32ndsRule(string from, string to, int scale, MidpointMode midpoint) : INormalizationRule
+#pragma warning restore MA0182
 {
     public string RuleId => "price.from32nds";
 

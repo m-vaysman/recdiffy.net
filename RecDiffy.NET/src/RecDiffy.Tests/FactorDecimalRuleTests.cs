@@ -16,7 +16,7 @@ public class FactorDecimalRuleTests
     {
         Assert.True(Registry.TryGet("decimal.scale", out var registration));
         Assert.Equal(RulePhase.Parse, registration.Phase);
-        Assert.IsType<FactorDecimalRule>(Build(Thousands, scale: 0));
+        Assert.IsType<SourceDecimalRule>(Build(Thousands, scale: 0));
     }
 
     [Theory]

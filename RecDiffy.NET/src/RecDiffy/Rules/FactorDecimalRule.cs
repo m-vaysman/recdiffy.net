@@ -6,7 +6,11 @@ namespace RecDiffy.Rules;
 // Reads a raw number exactly as decimal.parse does, multiplies it by a constant, then rounds to the field's scale, so a
 // side that reports in thousands compares with a side that reports in units (#547). The factor comes before the
 // rounding: 0.1 thousand at scale 0 is 100, not 0.
+// Replaced by SourceDecimalRule (product issue 73): it rounds the converted number past the field's scale in format version 2. Nothing selects it.
+#pragma warning disable MA0182
+[Obsolete("Replaced by SourceDecimalRule: rounds the converted number past the field's scale in format version 2. See product issue 73.")]
 internal sealed class FactorDecimalRule(string from, string to, decimal factor, int scale, MidpointMode midpoint, NumberFormatInfo format) : INormalizationRule
+#pragma warning restore MA0182
 {
     public static readonly IReadOnlyList<string> Required = ["from", "to", "factor"];
 

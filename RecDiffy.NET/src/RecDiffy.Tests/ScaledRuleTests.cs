@@ -13,8 +13,8 @@ public class ScaledRuleTests
     {
         var rules = Rules(MidpointMode.ToEven);
 
-        Assert.IsType<ScaledQuantityRule>(rules.Build("quantity.absolute", Columns("Quantity")));
-        Assert.IsType<BlankAware32ndsRule>(rules.Build("price.from32nds", Columns("Parsed")));
+        Assert.IsType<SourceAbsoluteQuantityRule>(rules.Build("quantity.absolute", Columns("Quantity")));
+        Assert.IsType<SourceFrom32ndsRule>(rules.Build("price.from32nds", Columns("Parsed")));
     }
 
     [Theory]

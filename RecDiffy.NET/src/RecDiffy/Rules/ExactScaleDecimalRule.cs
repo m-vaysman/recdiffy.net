@@ -7,7 +7,11 @@ namespace RecDiffy.Rules;
 // that reads as Unreadable. Rounding it would keep a value the source never said. Trailing zeros beyond the scale lose nothing:
 // 33.330 at scale 2 is 33.33. Every other value, and every refusal decimal.parse already makes, is CultureDecimalRule's, which
 // this rule holds and runs unchanged: version 1 builds CultureDecimalRule alone and never comes here.
+// Replaced by SourceDecimalRule (product issue 73): it parses each number twice and only decimal.parse had it. Nothing selects it.
+#pragma warning disable MA0182
+[Obsolete("Replaced by SourceDecimalRule: wraps CultureDecimalRule and parses each number twice, and only decimal.parse refuses a digit beyond the scale. See product issue 73.")]
 internal sealed class ExactScaleDecimalRule(string from, string to, int scale, MidpointMode midpoint, NumberFormatInfo format) : INormalizationRule
+#pragma warning restore MA0182
 {
     private readonly CultureDecimalRule _decimalParse = new(from, to, scale, midpoint, format);
 
