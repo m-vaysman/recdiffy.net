@@ -143,7 +143,7 @@ public class SemanticsGroupC9Tests
             columns: ["Id", "Ref", "Side", "Kind", "Qty", "Px", "Accrued", "Net"]);
 
         var compiled = Compile(text);
-        var result = Run(text, "Id,Ref,Qty,Px,Accrued,Net\nL1,T1,10,1.00,0,100.00", "Id,Ref,Qty,Px,Accrued,Net\nR1,T1,10,1.00,0,100.00");
+        var result = Run(text, "Id,Ref,Side,Kind,Qty,Px,Accrued,Net\nL1,T1,BUY,Bond,10,1.00,0,100.00", "Id,Ref,Side,Kind,Qty,Px,Accrued,Net\nR1,T1,BUY,Bond,10,1.00,0,100.00");
 
         Assert.Equal(2, compiled.FormatVersion);
         Assert.Equal(64, compiled.Hash.Length);
