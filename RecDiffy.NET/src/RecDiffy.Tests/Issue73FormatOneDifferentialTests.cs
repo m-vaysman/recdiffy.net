@@ -13,8 +13,8 @@ namespace RecDiffy.Tests;
 // favourable as before or less favourable (Exact, then WithinTolerance, then Break), and where a field's outcome is the same, so is
 // its attribution. Whether a net cash field is less favourable is decided by the rule docs/RESULTS.md states, computed from the
 // generated case alone (Issue73FormatOneRule), and checked in both directions: (ii) every less favourable field is a net cash field the
-// release explained, that the rule says is unavailable, past its own tolerance, and is now a Break that names no roots; (iii) every
-// net cash field the release explained, past its own tolerance, that the rule says is unavailable, is now a Break that names no roots.
+// release explained, that the rule says is unavailable, that its own tolerance does not accept, and is now a Break that names no roots; (iii) every
+// net cash field the release explained, that its own tolerance does not accept, that the rule says is unavailable, is now a Break that names no roots.
 // The examples the document lists are labels: the grid must reach each on its own, but a result does not pass because it has one. The
 // grid varies how each term is declared, compared and written (compared, exempt, declared with role Identity, not declared, written
 // only when a condition holds, declared Text, read from a column the source lacks, inferred by fees.inferFromNet, explained pro
@@ -53,7 +53,7 @@ public class Issue73FormatOneDifferentialTests(ITestOutputHelper output)
         var report = Compare(proRata: false, perShape: 0);
 
         output.WriteLine($"net cash: {report.Cases} cases, {report.Refused} profiles refused alike, {report.Equal} equal, {report.Less} less favourable fields ({report.WithoutExampleKind} with no example kind), {report.More} more favourable, {report.AttributionDiffers} attribution differs, {report.OtherDiffers} other");
-        output.WriteLine($"the release explained {report.Explained} net cash fields past their own tolerance, the rule says {report.Declined} of them are unavailable; rule (ii) broken {report.BrokenLess} times, rule (iii) broken {report.BrokenConverse} times");
+        output.WriteLine($"the release explained {report.Explained} net cash fields that their own tolerance does not accept, the rule says {report.Declined} of them are unavailable; rule (ii) broken {report.BrokenLess} times, rule (iii) broken {report.BrokenConverse} times");
         output.WriteLine($"{report.FromConditionalTolerance} net cash fields are less favourable only because the condition of the tolerance beside attributed does not hold on the entry");
         output.WriteLine("net cash differences against the tolerance beside attributed, where it is not the plain absolute one:\n" + string.Join("\n", report.Tolerances.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"  {pair.Key}: {pair.Value}")));
         output.WriteLine(string.Join("\n", report.Kinds.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"  {pair.Key}: {pair.Value}")));
