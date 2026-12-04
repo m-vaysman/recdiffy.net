@@ -4,11 +4,12 @@ using static RecDiffy.Tests.SemanticsGroupAHarness;
 
 namespace RecDiffy.Tests;
 
-// Issue 73, decision D15: the generated grid behind Issue73FormatOneDifferentialTests. It builds format version 1 profiles of net cash
-// and pro rata, the rows that run through them, and the comparison of two runs of the same grid, and it uses only the public engine,
-// so the same source also runs against a packed release. A run is a function from a batch to what each entry's fields came to; the
-// comparison takes two runs and says which fields are less favourable, which are more favourable, and which differ with the same
-// outcome. Every profile declares its culture.
+// Issue 73, decisions D15 and D18: the generated grid behind Issue73FormatOneDifferentialTests. It builds format version 1 profiles of
+// net cash and pro rata, the rows that run through them, and the comparison of two runs of the same grid, and it uses only the public
+// engine, so the same source also runs against a packed release. A run is a function from a batch to what each entry's fields came to;
+// the comparison takes two runs and says which fields are less favourable, which are more favourable, and which differ with the same
+// outcome. The rule that says which net cash results may be less favourable is Issue73FormatOneRule, computed from the case alone.
+// Every profile declares its culture.
 internal static class Issue73FormatOneGrid
 {
     // How a term is declared and compared.
@@ -27,6 +28,15 @@ internal static class Issue73FormatOneGrid
 
         // Fees only: compared, and explained by trading.proRataToQuantity.
         ProRata,
+
+        // Exempt, and written by a rule whose condition is false on a row where the gate is not Y.
+        ExemptGated,
+
+        // Declared with type Text, compared, and written by text.copy.
+        Text,
+
+        // Compared, and written by a rule that reads a column the source does not have.
+        AbsentColumn,
     }
 
     // How the asset class or the side that selects the net cash formula is declared and written.
@@ -40,6 +50,12 @@ internal static class Issue73FormatOneGrid
 
         // Declared with type Text, and written by text.copy.
         Text,
+
+        // Declared, and written by a rule that reads a column the source does not have.
+        AbsentColumn,
+
+        // Declared, and written by two rules with exclusive conditions: the gate is Y, or the gate is N. A gate of Z reaches neither.
+        TwoWriters,
     }
 
     // The order the fields are declared in.
@@ -52,9 +68,10 @@ internal static class Issue73FormatOneGrid
     }
 
     // How a term is declared and compared, and how net cash names its attribution.
-    public sealed record Shape(Role Quantity, Role Price, Role Accrued, Role Fees, bool Sibling, Selector Asset = Selector.Written, Selector Side = Selector.Written, Order Order = Order.Declared)
+    // A friendly shape takes the rows the release can explain: a gate that is open on nearly every row, an asset class it prices, a side it signs, and no offset.
+    public sealed record Shape(Role Quantity, Role Price, Role Accrued, Role Fees, bool Sibling, Selector Asset = Selector.Written, Selector Side = Selector.Written, Order Order = Order.Declared, bool Friendly = false)
     {
-        public string Describe() => $"quantity {Quantity}, price {Price}, accrued {Accrued}, fees {Fees}, {(Sibling ? "sibling" : "inside")}, asset {Asset}, side {Side}, order {Order}";
+        public string Describe() => $"quantity {Quantity}, price {Price}, accrued {Accrued}, fees {Fees}, {(Sibling ? "sibling" : "inside")}, asset {Asset}, side {Side}, order {Order}{(Friendly ? ", friendly rows" : "")}";
     }
 
     public sealed record Case(string Key, Shape Shape, (decimal? Left, decimal? Right) Quantity, (decimal? Left, decimal? Right) Price, (decimal? Left, decimal? Right) Accrued, (decimal? Left, decimal? Right) Fees, (string Left, string Right) Asset, (string Left, string Right) Side, decimal Offset, CultureInfo Culture, (string Left, string Right) Gate)
@@ -85,25 +102,27 @@ internal static class Issue73FormatOneGrid
     // The absolute tolerance beside "attributed" where the profile gives the field one. A difference that is not past it is inside its own tolerance.
     public const decimal SiblingTolerance = 6m;
 
-    private static readonly string[] Columns = ["Id", "Ref", "Side", "Kind", "Qty", "Px", "Accrued", "Fee", "Net", "Gate"];
+    private static readonly string[] Columns = ["Id", "Ref", "Side", "Side2", "Kind", "Kind2", "Qty", "Px", "Accrued", "Fee", "Net", "Gate"];
 
-    private sealed record Row(string Id, string Ref, string Side, string Kind, string Qty, string Px, string Accrued, string Fee, string Net, string Gate);
+    private sealed record Row(string Id, string Ref, string Side, string Side2, string Kind, string Kind2, string Qty, string Px, string Accrued, string Fee, string Net, string Gate);
 
     private static readonly SourceMap<Row> Map = new SourceMap<Row>()
-        .Text("Id", row => row.Id).Text("Ref", row => row.Ref).Text("Side", row => row.Side).Text("Kind", row => row.Kind).Text("Qty", row => row.Qty)
-        .Text("Px", row => row.Px).Text("Accrued", row => row.Accrued).Text("Fee", row => row.Fee).Text("Net", row => row.Net).Text("Gate", row => row.Gate);
+        .Text("Id", row => row.Id).Text("Ref", row => row.Ref).Text("Side", row => row.Side).Text("Side2", row => row.Side2).Text("Kind", row => row.Kind).Text("Kind2", row => row.Kind2)
+        .Text("Qty", row => row.Qty).Text("Px", row => row.Px).Text("Accrued", row => row.Accrued).Text("Fee", row => row.Fee).Text("Net", row => row.Net).Text("Gate", row => row.Gate);
 
     private static string Text(decimal? amount, CultureInfo culture, string format = "0.00") => amount?.ToString(format, culture) ?? "";
 
     private const string GateHolds = "{ \"field\": \"Gate\", \"equals\": \"Y\" }";
 
-    private static string Rule(string rule, string from, string to, bool gated) =>
-        "{ \"rule\": \"" + rule + "\", \"from\": \"" + from + "\", \"to\": \"" + to + "\"" + (gated ? ", \"when\": " + GateHolds : "") + " }";
+    private const string GateIsN = "{ \"field\": \"Gate\", \"equals\": \"N\" }";
+
+    private static string Rule(string rule, string from, string to, string? when = null) =>
+        "{ \"rule\": \"" + rule + "\", \"from\": \"" + from + "\", \"to\": \"" + to + "\"" + (when is null ? "" : ", \"when\": " + when) + " }";
 
     private static string DiffOf(Role role, string field, string tolerance) => role switch
     {
-        Role.Compared or Role.Gated or Role.Inferred => $"\"{field}\": {{ \"tolerance\": {{ \"absolute\": {tolerance} }} }}, ",
-        Role.Exempt => $"\"{field}\": {{ \"applicableWhen\": {NeverHolds} }}, ",
+        Role.Compared or Role.Gated or Role.Inferred or Role.AbsentColumn => $"\"{field}\": {{ \"tolerance\": {{ \"absolute\": {tolerance} }} }}, ",
+        Role.Exempt or Role.ExemptGated => $"\"{field}\": {{ \"applicableWhen\": {NeverHolds} }}, ",
         Role.ProRata => $"\"{field}\": {{ \"attributed\": \"trading.proRataToQuantity\" }}, ",
         _ => "",
     };
@@ -112,14 +131,18 @@ internal static class Issue73FormatOneGrid
     {
         Role.Undeclared => "",
         Role.Identity => Field(name, "Decimal", "Identity", scale),
+        Role.Text => Field(name, "Text", "Economic"),
         _ => Field(name, "Decimal", "Economic", scale),
     };
 
-    private static string TermRule(Role role, string column, string field) => role switch
+    // The rule that writes a term in the parse phase, or in the identify phase for a term declared Text.
+    private static (string Identify, string Parse) TermRule(Role role, string column, string field) => role switch
     {
-        Role.Undeclared or Role.Inferred => "",
-        Role.Gated => Rule("decimal.parse", column, field, true),
-        _ => Number(column, field),
+        Role.Undeclared or Role.Inferred => ("", ""),
+        Role.Gated or Role.ExemptGated => ("", Rule("decimal.parse", column, field, GateHolds)),
+        Role.AbsentColumn => ("", Number("Nope", field)),
+        Role.Text => (Rule("text.copy", column, field), ""),
+        _ => ("", Number(column, field)),
     };
 
     private static string SelectorField(Selector selector, string name) => selector switch
@@ -132,8 +155,10 @@ internal static class Issue73FormatOneGrid
     private static string SelectorRule(Selector selector, string column, string field) => selector switch
     {
         Selector.Undeclared => "",
-        Selector.Text => Rule("text.copy", column, field, false),
-        Selector.Gated => Rule("symbol.map", column, field, true),
+        Selector.Text => Rule("text.copy", column, field),
+        Selector.Gated => Rule("symbol.map", column, field, GateHolds),
+        Selector.AbsentColumn => Symbol("Nope", field),
+        Selector.TwoWriters => Rule("symbol.map", column, field, GateHolds) + ", " + Rule("symbol.map", column + "2", field, GateIsN),
         _ => Symbol(column, field),
     };
 
@@ -151,58 +176,91 @@ internal static class Issue73FormatOneGrid
     public static string Profile(Shape shape, CultureInfo culture, bool proRata)
     {
         string[] names = proRata ? ["Quantity"] : ["Quantity", "Price", "Accrued", "Fees"];
-        Role RoleOf(string name) => name switch { "Quantity" => shape.Quantity, "Price" => shape.Price, "Accrued" => shape.Accrued, _ => shape.Fees };
-        int ScaleOf(string name) => name switch { "Quantity" => 0, _ => 2 };
-        var terms = names.Select(name => (Name: name, Json: FieldOf(RoleOf(name), name, ScaleOf(name)))).Where(term => term.Json.Length > 0).ToArray();
+        string[] columns = ["Qty", "Px", "Accrued", "Fee"];
+        var terms = names.Select(name => (Name: name, Json: FieldOf(RoleOf(shape, name), name, ScaleOf(name)))).Where(term => term.Json.Length > 0).ToArray();
         var target = proRata ? "Amount" : "NetCash";
         var net = (Name: target, Json: Field(target, "Decimal", "Economic", 2));
         var selectors = Present([SelectorField(shape.Side, "Side"), SelectorField(shape.Asset, "AssetClass")]);
         var fields = (string[])[KeyField, .. InOrder(shape.Order, selectors, terms, net)];
-        var identify = Present([KeyRule, SelectorRule(shape.Side, "Side", "Side"), SelectorRule(shape.Asset, "Kind", "AssetClass")]);
-        var parse = Present(
-        [
-            TermRule(shape.Quantity, "Qty", "Quantity"),
-            proRata ? "" : TermRule(shape.Price, "Px", "Price"),
-            proRata ? "" : TermRule(shape.Accrued, "Accrued", "Accrued"),
-            proRata ? "" : TermRule(shape.Fees, "Fee", "Fees"),
-            Number("Net", target),
-        ]);
+        var termRules = names.Select((name, index) => TermRule(RoleOf(shape, name), columns[index], name)).ToArray();
+        var identify = Present([KeyRule, SelectorRule(shape.Side, "Side", "Side"), SelectorRule(shape.Asset, "Kind", "AssetClass"), .. termRules.Select(rule => rule.Identify)]);
+        var parse = Present([.. termRules.Select(rule => rule.Parse), Number("Net", target)]);
         var derive = proRata || shape.Fees is not Role.Inferred ? [] : (string[])["{ \"rule\": \"fees.inferFromNet\", \"to\": \"Fees\" }"];
+        // A rule that reads a column the source does not have is refused when the profile lists the columns, so the profile of such a shape lists none.
+        var listed = ReadsAbsentColumn(shape) ? "" : ", \"columns\": [ " + Listed(Columns) + " ]";
         var attribution = proRata ? "trading.proRataToQuantity" : "trading.netCash";
         var attributed = shape.Sibling
             ? $"\"{target}\": {{ \"attributed\": \"{attribution}\", \"tolerance\": {{ \"absolute\": {SiblingTolerance.ToInvariant()} }} }}"
             : $"\"{target}\": {{ \"tolerance\": {{ \"attributed\": \"{attribution}\" }} }}";
-        var diff = string.Concat(names.Select(name => DiffOf(RoleOf(name), name, name is "Price" ? "0.05" : "1"))) + attributed;
+        var diff = string.Concat(names.Select(name => DiffOf(RoleOf(shape, name), name, name is "Price" ? "0.05" : "1"))) + attributed;
         var side = "{ \"identify\": [ " + string.Join(", ", identify) + " ], \"parse\": [ " + string.Join(", ", parse) + " ], \"derive\": [ " + string.Join(", ", derive) + " ] }";
         return "{ \"formatVersion\": 1, \"profileId\": \"issue-73\", \"version\": \"1.0.0\", \"culture\": \"" + culture.Name + "\",\n"
-            + "  \"sources\": { \"left\": { \"rowKey\": \"Id\", \"columns\": [ " + Listed(Columns) + " ] }, \"right\": { \"rowKey\": \"Id\", \"columns\": [ " + Listed(Columns) + " ] } },\n"
+            + "  \"sources\": { \"left\": { \"rowKey\": \"Id\"" + listed + " }, \"right\": { \"rowKey\": \"Id\"" + listed + " } },\n"
             + "  \"fields\": [ " + string.Join(", ", fields) + " ],\n"
             + "  \"normalization\": { \"left\": " + side + ", \"right\": " + side + " },\n"
             + "  \"paths\": [ { \"id\": \"all\", \"route\": { \"rule\": \"route.all\" }, \"passes\": [ { \"id\": \"P1\", \"pass\": \"match.naturalKey\", \"key\": [ \"TradeId\" ] } ], \"diff\": { \"fields\": { " + diff + " } } } ]\n}";
     }
 
+    private static bool ReadsAbsentColumn(Shape shape) =>
+        shape.Asset is Selector.AbsentColumn || shape.Side is Selector.AbsentColumn || shape.Quantity is Role.AbsentColumn || shape.Price is Role.AbsentColumn || shape.Accrued is Role.AbsentColumn || shape.Fees is Role.AbsentColumn;
+
+    public static Role RoleOf(Shape shape, string name) => name switch { "Quantity" => shape.Quantity, "Price" => shape.Price, "Accrued" => shape.Accrued, _ => shape.Fees };
+
+    private static int ScaleOf(string name) => name switch { "Quantity" => 0, _ => 2 };
+
     private static string Listed(string[] columns) => string.Join(", ", columns.Select(name => "\"" + name + "\""));
 
-    private static decimal Zero(decimal? amount) => amount ?? 0m;
+    public static decimal Zero(decimal? amount) => amount ?? 0m;
 
-    private static string LeftOrRight((string Left, string Right) pair) => pair.Left.Length > 0 ? pair.Left : pair.Right;
+    // Whether a rule wrote the term on a row with this gate. A term the profile does not declare, or that a derive rule writes, is not written by a parse rule.
+    public static bool TermWritten(Role role, string gate) => role switch
+    {
+        Role.Undeclared or Role.Inferred or Role.AbsentColumn => false,
+        Role.Gated or Role.ExemptGated => gate is "Y",
+        _ => true,
+    };
 
-    // The sign the fee takes in the net cash the rows state: the side of the left row, or of the right when the left is blank.
-    private static decimal FeeSign(Case grid) => LeftOrRight(grid.Side) is "SELL" or "REC_FIXED" or "REC" ? -1m : 1m;
+    // Whether a rule wrote the selector on a row with this gate.
+    public static bool SelectorWritten(Selector selector, string gate) => selector switch
+    {
+        Selector.Undeclared or Selector.AbsentColumn => false,
+        Selector.Gated => gate is "Y",
+        Selector.TwoWriters => gate is "Y" or "N",
+        _ => true,
+    };
+
+    // What the net cash the rows state is built from, as the release reads it: a term no rule wrote, or declared Text, is read as 0. A fee fees.inferFromNet gives is the fee the rows state.
+    private static decimal Read(Role role, string gate, decimal? amount) =>
+        role is Role.Text || (role is not Role.Inferred && !TermWritten(role, gate)) ? 0m : Zero(amount);
+
+    // The asset class or the side of a row as the release reads it: the left row's, or the right row's when the left holds none.
+    private static string? Chosen(Selector selector, (string Left, string Right) value, (string Left, string Right) gate) =>
+        (SelectorWritten(selector, gate.Left) && value.Left.Length > 0 ? value.Left : null) ?? (SelectorWritten(selector, gate.Right) && value.Right.Length > 0 ? value.Right : null);
+
+    // The sign the fee takes in the net cash the rows state.
+    public static decimal FeeSign(Case grid) => Chosen(grid.Shape.Side, grid.Side, grid.Gate) is "SELL" or "REC_FIXED" or "REC" ? -1m : 1m;
+
+    // The net cash the right row states less the net cash the left row states: the difference the release's arithmetic expects, and the offset.
+    public static decimal NetDifference(Case grid)
+    {
+        var shape = grid.Shape;
+        var divisor = Chosen(shape.Asset, grid.Asset, grid.Gate) is "Bond" ? 100m : 1m;
+        decimal Principal(decimal quantity, decimal price) => decimal.Round(quantity * price / divisor, 2, MidpointRounding.ToEven);
+        decimal Left(Role role, decimal? amount) => Read(role, grid.Gate.Left, amount);
+        decimal Right(Role role, decimal? amount) => Read(role, grid.Gate.Right, amount);
+        var delta = Principal(Right(shape.Quantity, grid.Quantity.Right), Right(shape.Price, grid.Price.Right)) - Principal(Left(shape.Quantity, grid.Quantity.Left), Left(shape.Price, grid.Price.Left))
+            + Right(shape.Accrued, grid.Accrued.Right) - Left(shape.Accrued, grid.Accrued.Left) + (FeeSign(grid) * (Right(shape.Fees, grid.Fees.Right) - Left(shape.Fees, grid.Fees.Left)));
+        return decimal.Round(delta, 2, MidpointRounding.ToEven) + grid.Offset;
+    }
 
     private static (Row Left, Row Right) Rows(Case grid)
     {
         var culture = grid.Culture;
-        var divisor = LeftOrRight(grid.Asset) is "Bond" ? 100m : 1m;
-        decimal Principal(decimal? quantity, decimal? price) => decimal.Round(Zero(quantity) * Zero(price) / divisor, 2, MidpointRounding.ToEven);
-        var delta = Principal(grid.Quantity.Right, grid.Price.Right) - Principal(grid.Quantity.Left, grid.Price.Left)
-            + Zero(grid.Accrued.Right) - Zero(grid.Accrued.Left) + (FeeSign(grid) * (Zero(grid.Fees.Right) - Zero(grid.Fees.Left)));
         const decimal leftNet = 10_000m;
-        var rightNet = leftNet + decimal.Round(delta, 2, MidpointRounding.ToEven) + grid.Offset;
-        var (netLeft, netRight) = grid.Amount is { } amount ? (amount.Left, amount.Right) : (leftNet, (decimal?)rightNet);
+        var (netLeft, netRight) = grid.Amount is { } amount ? (amount.Left, amount.Right) : (leftNet, (decimal?)(leftNet + NetDifference(grid)));
         return (
-            new Row("C" + grid.Key, "T" + grid.Key, grid.Side.Left, grid.Asset.Left, Text(grid.Quantity.Left, culture, "0"), Text(grid.Price.Left, culture), Text(grid.Accrued.Left, culture), Text(grid.Fees.Left, culture), Text(netLeft, culture), grid.Gate.Left),
-            new Row("C" + grid.Key, "T" + grid.Key, grid.Side.Right, grid.Asset.Right, Text(grid.Quantity.Right, culture, "0"), Text(grid.Price.Right, culture), Text(grid.Accrued.Right, culture), Text(grid.Fees.Right, culture), Text(netRight, culture), grid.Gate.Right));
+            new Row("C" + grid.Key, "T" + grid.Key, grid.Side.Left, grid.Side.Left, grid.Asset.Left, grid.Asset.Left, Text(grid.Quantity.Left, culture, "0"), Text(grid.Price.Left, culture), Text(grid.Accrued.Left, culture), Text(grid.Fees.Left, culture), Text(netLeft, culture), grid.Gate.Left),
+            new Row("C" + grid.Key, "T" + grid.Key, grid.Side.Right, grid.Side.Right, grid.Asset.Right, grid.Asset.Right, Text(grid.Quantity.Right, culture, "0"), Text(grid.Price.Right, culture), Text(grid.Accrued.Right, culture), Text(grid.Fees.Right, culture), Text(netRight, culture), grid.Gate.Right));
     }
 
     // Runs one batch through a registry. A profile the registry refuses gives null.
@@ -246,13 +304,43 @@ internal static class Issue73FormatOneGrid
 
     private static readonly Selector[] Selectors = [Selector.Written, Selector.Undeclared, Selector.Gated, Selector.Text];
 
-    // The fee is inferred from the accrued and the quantity, so those are declared, and a fee explained pro rata follows a compared quantity.
+    // Every way a term can be declared, compared and written, beside the roles above.
+    private static readonly Role[] QuantityPriceRoles = [Role.Compared, Role.Exempt, Role.Identity, Role.Gated, Role.Text, Role.AbsentColumn];
+
+    private static readonly Role[] AccruedAllRoles = [Role.Compared, Role.Exempt, Role.Identity, Role.Undeclared, Role.Gated, Role.ExemptGated, Role.Text, Role.AbsentColumn];
+
+    private static readonly Role[] FeesAllRoles = [.. AccruedAllRoles, Role.Inferred, Role.ProRata];
+
+    private static readonly Selector[] SelectorsAll = [Selector.Written, Selector.Undeclared, Selector.Gated, Selector.Text, Selector.AbsentColumn, Selector.TwoWriters];
+
+    // The fee is inferred from the accrued, the quantity and the price, so those are declared and written by a rule that reads a column, and a fee explained pro rata follows a compared quantity.
     private static bool Valid(Shape shape) =>
-        (shape.Fees is not Role.Inferred || (shape.Accrued is not Role.Undeclared && shape.Asset is not Selector.Undeclared && shape.Side is not Selector.Undeclared))
+        (shape.Fees is not Role.Inferred
+            || (shape.Accrued is Role.Compared or Role.Exempt or Role.Identity or Role.Gated or Role.ExemptGated
+                && shape.Quantity is Role.Compared or Role.Exempt or Role.Identity
+                && shape.Price is Role.Compared or Role.Exempt or Role.Identity
+                && shape.Asset is not Selector.Undeclared && shape.Side is not Selector.Undeclared))
         && (shape.Fees is not Role.ProRata || shape.Quantity is Role.Compared);
 
-    // The shapes of net cash, each with the number of cases it takes. Three families: every term role with the selectors written as before;
-    // every selector declaration with quantity and price compared; and the orders the fields are declared in.
+    // The shapes the grid samples by a fixed stride from the product of every term and selector declaration (too large to run whole), and how many.
+    public const int SampledShapes = 1_200;
+
+    // A second sample of the same product, run on friendly rows, so that the explanations the release gave and the rule leaves available are numerous too.
+    public const int FriendlyShapes = 600;
+
+    private static readonly Order[] SampledOrders = [Order.Declared, Order.NetCashFirst, Order.Declared, Order.FeesAfterNetCash, Order.Declared, Order.Reversed];
+
+    private static int Coprime(int near, int total)
+    {
+        var candidate = Math.Max(near | 1, 3);
+        while (System.Numerics.BigInteger.GreatestCommonDivisor(candidate, total) != 1)
+            candidate += 2;
+        return candidate;
+    }
+
+    // The shapes of net cash, each with the number of cases it takes. Five families: every term role with the selectors written as before;
+    // every selector declaration with quantity and price compared; the orders the fields are declared in; each of the newer ways to
+    // declare a term or a selector, one at a time; and a sample of the product of all of them.
     public static IEnumerable<(Shape Shape, int Cases)> NetCashShapes()
     {
         var terms =
@@ -276,9 +364,38 @@ internal static class Issue73FormatOneGrid
             from fees in FeesRoles
             from sibling in new[] { false, true }
             select new Shape(Role.Compared, Role.Compared, accrued, fees, sibling, Order: order);
+        var baseline = new Shape(Role.Compared, Role.Compared, Role.Compared, Role.Compared, false);
+        var oneAtATime =
+            from sibling in new[] { false, true }
+            from shape in new[]
+            {
+                baseline with { Quantity = Role.Gated }, baseline with { Quantity = Role.Text }, baseline with { Quantity = Role.AbsentColumn },
+                baseline with { Price = Role.Gated }, baseline with { Price = Role.Text }, baseline with { Price = Role.AbsentColumn },
+                baseline with { Accrued = Role.ExemptGated }, baseline with { Accrued = Role.Text }, baseline with { Accrued = Role.AbsentColumn },
+                baseline with { Fees = Role.ExemptGated }, baseline with { Fees = Role.Text }, baseline with { Fees = Role.AbsentColumn },
+                baseline with { Asset = Selector.AbsentColumn }, baseline with { Asset = Selector.TwoWriters },
+                baseline with { Side = Selector.AbsentColumn }, baseline with { Side = Selector.TwoWriters },
+            }
+            select shape with { Sibling = sibling };
+        var product = (
+            from quantity in QuantityPriceRoles
+            from price in QuantityPriceRoles
+            from accrued in AccruedAllRoles
+            from fees in FeesAllRoles
+            from asset in SelectorsAll
+            from side in SelectorsAll
+            from sibling in new[] { false, true }
+            select new Shape(quantity, price, accrued, fees, sibling, asset, side)).Where(Valid).ToArray();
+        var stride = Coprime(product.Length / SampledShapes, product.Length);
+        var sampled = Enumerable.Range(0, SampledShapes).Select(step => product[(int)((long)step * stride % product.Length)] with { Order = SampledOrders[step % SampledOrders.Length] });
+        var friendlyStride = Coprime((product.Length / SampledShapes) + 2, product.Length);
+        var friendly = Enumerable.Range(0, FriendlyShapes).Select(step => product[(int)((((long)step * friendlyStride) + 1) % product.Length)] with { Friendly = true });
         return terms.Where(Valid).Select(shape => (Shape: shape, Cases: 60))
             .Concat(selectors.Where(Valid).Select(shape => (Shape: shape, Cases: 30)))
-            .Concat(orders.Where(Valid).Select(shape => (Shape: shape, Cases: 40)));
+            .Concat(orders.Where(Valid).Select(shape => (Shape: shape, Cases: 40)))
+            .Concat(oneAtATime.Where(Valid).Select(shape => (Shape: shape, Cases: 60)))
+            .Concat(sampled.Select(shape => (Shape: shape, Cases: 30)))
+            .Concat(friendly.Select(shape => (Shape: shape, Cases: 30)));
     }
 
     // Pro rata: the quantity is compared, exempt, or declared with role Identity. A root the profile does not declare is a compile error.
@@ -287,9 +404,9 @@ internal static class Issue73FormatOneGrid
         from sibling in new[] { false, true }
         select new Shape(quantity, Role.Compared, Role.Compared, Role.Compared, sibling);
 
-    private static readonly (decimal? Left, decimal? Right)[] Quantities = [(100m, 100m), (100m, 101m), (100m, 150m)];
+    private static readonly (decimal? Left, decimal? Right)[] Quantities = [(100m, 100m), (100m, 101m), (100m, 150m), (null, null)];
 
-    private static readonly (decimal? Left, decimal? Right)[] Prices = [(10m, 10m), (10m, 10.01m), (10m, 10.50m)];
+    private static readonly (decimal? Left, decimal? Right)[] Prices = [(10m, 10m), (10m, 10.01m), (10m, 10.50m), (null, null)];
 
     private static readonly (decimal? Left, decimal? Right)[] Accruals = [(0m, 0m), (5m, 5m), (0m, 5m), (null, null), (null, 0m), (5m, null), (5m, 5.50m)];
 
@@ -301,8 +418,16 @@ internal static class Issue73FormatOneGrid
 
     private static readonly decimal[] Offsets = [0m, 1m];
 
-    // The gate of each row: both open, both shut, or one of each.
-    private static readonly (string Left, string Right)[] Gates = [("Y", "Y"), ("N", "N"), ("Y", "N")];
+    // The gate of each row: both open, both shut, one of each, neither of the two exclusive writers reaches either, or only one row is reached.
+    private static readonly (string Left, string Right)[] Gates = [("Y", "Y"), ("N", "N"), ("Y", "N"), ("Z", "Z"), ("Y", "Z")];
+
+    private static readonly (string Left, string Right)[] FriendlyAssets = [("Equity", "Equity"), ("Bond", "Bond"), ("Corporate", "Corporate"), ("Swap", "Swap")];
+
+    private static readonly (string Left, string Right)[] FriendlySides = [("BUY", "BUY"), ("SELL", "SELL"), ("REC", "REC"), ("", "")];
+
+    private static readonly decimal[] FriendlyOffsets = [0m];
+
+    private static readonly (string Left, string Right)[] FriendlyGates = [("Y", "Y"), ("Y", "Y"), ("Y", "Y"), ("N", "N")];
 
     private const int Perfect = 5003;
 
@@ -310,7 +435,11 @@ internal static class Issue73FormatOneGrid
     // stride that shares no factor with its size, so each value of each dimension meets each shape.
     private static IEnumerable<Case> NetCashCases(Shape shape, CultureInfo culture, int shapeIndex, int perShape)
     {
-        var radices = new[] { Quantities.Length, Prices.Length, Accruals.Length, Fees.Length, Assets.Length, Sides.Length, Offsets.Length, Gates.Length };
+        var assets = shape.Friendly ? FriendlyAssets : Assets;
+        var sides = shape.Friendly ? FriendlySides : Sides;
+        var offsets = shape.Friendly ? FriendlyOffsets : Offsets;
+        var gates = shape.Friendly ? FriendlyGates : Gates;
+        var radices = new[] { Quantities.Length, Prices.Length, Accruals.Length, Fees.Length, assets.Length, sides.Length, offsets.Length, gates.Length };
         var total = radices.Aggregate(1, (product, radix) => product * radix);
         return Enumerable.Range(0, perShape).Select(step =>
         {
@@ -322,7 +451,7 @@ internal static class Issue73FormatOneGrid
                 at /= radices[index];
             }
 
-            return new Case($"{shapeIndex}x{step}", shape, Quantities[digits[0]], Prices[digits[1]], Accruals[digits[2]], Fees[digits[3]], Assets[digits[4]], Sides[digits[5]], Offsets[digits[6]], culture, Gates[digits[7]]);
+            return new Case($"{shapeIndex}x{step}", shape, Quantities[digits[0]], Prices[digits[1]], Accruals[digits[2]], Fees[digits[3]], assets[digits[4]], sides[digits[5]], offsets[digits[6]], culture, gates[digits[7]]);
         });
     }
 
@@ -388,14 +517,35 @@ internal static class Issue73FormatOneGrid
 
     public sealed record Finding(Case Case, string Field, FieldOutcome Before, FieldOutcome Now, string BeforeTo, string NowTo, decimal Delta);
 
-    public sealed record Report(int Cases, int Refused, int Equal, int Less, int More, int AttributionDiffers, int OtherDiffers, string[] Offenders, Dictionary<string, int> Kinds, Dictionary<string, int> Alone, Finding[] LessFavourable);
+    // Explained: net cash cases the release explained past the field's own tolerance. Declined: of those, the ones the rule says are no longer explained.
+    // WithoutExampleKind: less favourable fields that carry none of the example kinds, which the rule allows. BrokenLess and BrokenConverse count the offenders of the two directions of the rule.
+    public sealed record Report(int Cases, int Refused, int Equal, int Less, int More, int AttributionDiffers, int OtherDiffers, string[] Offenders, Dictionary<string, int> Kinds, Dictionary<string, int> Alone, Finding[] LessFavourable)
+    {
+        public int Explained { get; init; }
+
+        public int Declined { get; init; }
+
+        public int WithoutExampleKind { get; init; }
+
+        public int BrokenLess { get; init; }
+
+        public int BrokenConverse { get; init; }
+
+        // For each reason the rule gives, how many of the declined explanations carry it.
+        public Dictionary<string, int> Reasons { get; init; } = [];
+
+        // The explanations the release gave and the rule leaves available, by each way of declaring or writing an input that the case carries: the rule's other side, which the grid must reach too.
+        public Dictionary<string, int> Available { get; init; } = [];
+    }
 
     // Compares two runs of the grid, the release before the read contract and the registered attributions.
     public static Report Compare(bool proRata, int perShape, Run before, Run now)
     {
         var offenders = new List<string>();
         var less = new List<Finding>();
-        int cases = 0, refused = 0, equal = 0, lessCount = 0, more = 0, attributionDiffers = 0, other = 0;
+        var reasons = new Dictionary<string, int>(StringComparer.Ordinal);
+        var available = new Dictionary<string, int>(StringComparer.Ordinal);
+        int cases = 0, refused = 0, equal = 0, lessCount = 0, more = 0, attributionDiffers = 0, other = 0, explained = 0, declined = 0, brokenLess = 0, brokenConverse = 0;
         foreach (var batch in Batches(proRata, perShape))
         {
             var was = before(batch);
@@ -424,6 +574,11 @@ internal static class Issue73FormatOneGrid
                         moved = true;
                         lessCount++;
                         less.Add(new Finding(grid, name, wasSeen.Outcome, nowSeen.Outcome, wasSeen.AttributedTo, nowSeen.AttributedTo, nowSeen.Delta));
+                        if (proRata || name is not "NetCash" || Issue73FormatOneRule.ExplainedByTheRelease(grid, wasSeen) is false || Issue73FormatOneRule.Unavailable(grid) is false || Issue73FormatOneRule.IsBreakWithNoRoots(nowSeen) is false)
+                        {
+                            brokenLess++;
+                            offenders.Add($"RULE (ii) LESS FAVOURABLE BUT THE RULE DOES NOT SAY SO {grid.Describe()}: {name} {wasSeen.Outcome} [{wasSeen.AttributedTo}] to {nowSeen.Outcome} [{nowSeen.AttributedTo}]");
+                        }
                     }
                     else if (Rank(nowSeen.Outcome) < Rank(wasSeen.Outcome))
                     {
@@ -439,6 +594,32 @@ internal static class Issue73FormatOneGrid
                     {
                         other++;
                         offenders.Add($"DELTA {grid.Describe()}: {name}");
+                    }
+                }
+
+                if (proRata is false)
+                {
+                    var wasNet = beforeFields.GetValueOrDefault("NetCash") ?? new Seen(FieldOutcome.Exact, "", 0m);
+                    var nowNet = nowFields.GetValueOrDefault("NetCash") ?? new Seen(FieldOutcome.Exact, "", 0m);
+                    if (Issue73FormatOneRule.ExplainedByTheRelease(grid, wasNet))
+                    {
+                        explained++;
+                        if (Issue73FormatOneRule.Unavailable(grid))
+                        {
+                            declined++;
+                            foreach (var reason in Issue73FormatOneRule.Reasons(grid).Distinct(StringComparer.Ordinal))
+                                reasons[reason] = reasons.GetValueOrDefault(reason) + 1;
+                            if (Issue73FormatOneRule.IsBreakWithNoRoots(nowNet) is false)
+                            {
+                                brokenConverse++;
+                                offenders.Add($"RULE (iii) THE RULE SAYS THE EXPLANATION IS UNAVAILABLE, BUT NET CASH IS {nowNet.Outcome} [{nowNet.AttributedTo}] {grid.Describe()}");
+                            }
+                        }
+                        else
+                        {
+                            foreach (var way in Declarations(grid))
+                                available[way] = available.GetValueOrDefault(way) + 1;
+                        }
                     }
                 }
 
@@ -461,14 +642,21 @@ internal static class Issue73FormatOneGrid
             foreach (var kind in Kinds(finding))
                 kinds[kind] = kinds.GetValueOrDefault(kind) + 1;
         var alone = less.Select(Kinds).Where(found => found.Length == 1).GroupBy(found => found[0], StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
-        foreach (var finding in less.Where(finding => Kinds(finding).Length == 0))
-            offenders.Add($"UNLISTED KIND {finding.Case.Describe()}: {finding.Field} {finding.Before} to {finding.Now}");
         foreach (var finding in less.Where(InsideItsOwnTolerance))
             offenders.Add($"LESS FAVOURABLE INSIDE ITS OWN TOLERANCE {finding.Case.Describe()}: {finding.Field} {finding.Before} to {finding.Now}, delta {finding.Delta.ToInvariant()}");
-        return new Report(cases, refused, equal, lessCount, more, attributionDiffers, other, [.. offenders], kinds, alone, [.. less]);
+        return new Report(cases, refused, equal, lessCount, more, attributionDiffers, other, [.. offenders], kinds, alone, [.. less])
+        {
+            Explained = explained,
+            Declined = declined,
+            WithoutExampleKind = less.Count(finding => Kinds(finding).Length == 0),
+            BrokenLess = brokenLess,
+            BrokenConverse = brokenConverse,
+            Reasons = reasons,
+            Available = available,
+        };
     }
 
-    // The kinds docs/RESULTS.md lists, each of which the grid must reach.
+    // The kinds docs/RESULTS.md gives as examples of the rule, each of which the grid must reach on its own. They name the cause the case carries; the rule decides, not the list.
     public static readonly string[] ListedKinds =
     [
         "accrued exempt and differs",
@@ -485,7 +673,24 @@ internal static class Issue73FormatOneGrid
         "accrued compared but not written on the row",
         "fees compared but not written on the row",
         "street fee cannot be inferred",
+        "quantity or price compared but not written on the row",
+        "exempt accrued or fees not written on the row",
+        "term declared Text",
+        "term read from a column the source lacks",
+        "asset class read from a column the source lacks",
+        "side read from a column the source lacks",
     ];
+
+    // The ways the case declares or writes an input that are not the plain ones: a term or a selector the grid varies.
+    public static string[] Declarations(Case grid)
+    {
+        var shape = grid.Shape;
+        var roles = new[] { ("quantity", shape.Quantity), ("price", shape.Price), ("accrued", shape.Accrued), ("fees", shape.Fees) }
+            .Where(pair => pair.Item2 is not Role.Compared).Select(pair => pair.Item1 + " " + pair.Item2);
+        var selectors = new[] { ("asset class", shape.Asset), ("side", shape.Side) }
+            .Where(pair => pair.Item2 is not Selector.Written).Select(pair => pair.Item1 + " " + pair.Item2);
+        return [.. roles, .. selectors];
+    }
 
     private static bool Differ(decimal? left, decimal? right) => Zero(left) != Zero(right);
 
@@ -494,15 +699,11 @@ internal static class Issue73FormatOneGrid
         finding.Case.Shape.Sibling && Math.Abs(finding.Delta) <= SiblingTolerance;
 
     // What a selector holds on each row: null when no rule wrote it, which is every row of an undeclared one and a row the gate shuts out of a gated one.
-    private static (string? Left, string? Right) Held(Selector selector, (string Left, string Right) value, (string Left, string Right) gate) => selector switch
-    {
-        Selector.Undeclared => (null, null),
-        Selector.Gated => (gate.Left is "Y" ? value.Left : null, gate.Right is "Y" ? value.Right : null),
-        _ => (value.Left, value.Right),
-    };
+    private static (string? Left, string? Right) Held(Selector selector, (string Left, string Right) value, (string Left, string Right) gate) =>
+        (SelectorWritten(selector, gate.Left) ? value.Left : null, SelectorWritten(selector, gate.Right) ? value.Right : null);
 
     // The fee the profile compares as the rows state it, or as fees.inferFromNet gives it: whether it moves between the sides.
-    private static bool FeeMoves(Case grid) =>
+    public static bool FeeMoves(Case grid) =>
         grid.Shape.Fees is Role.Inferred
             ? (FeeSign(grid) * (Zero(grid.Fees.Right) - Zero(grid.Fees.Left))) + grid.Offset != 0m
             : Differ(grid.Fees.Left, grid.Fees.Right);
@@ -510,12 +711,21 @@ internal static class Issue73FormatOneGrid
     private static readonly string[] KnownSides = ["BUY", "SELL", "PAY_FIXED", "REC_FIXED"];
 
     // fees.inferFromNet gives no fee for a side it does not know, an asset class with no principal, or an accrued it cannot take as zero.
-    private static bool CannotInfer(Case grid, (string? Left, string? Right) asset, (string? Left, string? Right) side, bool leftWritten, bool rightWritten) =>
-        new[] { (asset.Left, side.Left, leftWritten ? grid.Accrued.Left : null), (asset.Right, side.Right, rightWritten ? grid.Accrued.Right : null) }
-            .Any(row => row.Item1 is not ("Bond" or "Equity" or "Forward") || KnownSides.Contains(row.Item2, StringComparer.Ordinal) is false
-                || (row.Item3 is null && row.Item1 is not ("Equity" or "Forward")));
+    public static bool CannotInfer(Case grid, bool left)
+    {
+        var shape = grid.Shape;
+        var gate = left ? grid.Gate.Left : grid.Gate.Right;
+        var asset = SelectorWritten(shape.Asset, gate) ? (left ? grid.Asset.Left : grid.Asset.Right) : null;
+        var side = SelectorWritten(shape.Side, gate) ? (left ? grid.Side.Left : grid.Side.Right) : null;
+        var accrued = TermWritten(shape.Accrued, gate) ? (left ? grid.Accrued.Left : grid.Accrued.Right) : null;
+        return asset is not ("Bond" or "Equity" or "Forward") || KnownSides.Contains(side, StringComparer.Ordinal) is false
+            || (accrued is null && asset is not ("Equity" or "Forward"));
+    }
 
-    // The kinds docs/RESULTS.md lists under "Format version 1 results that changed", read from the case and not from the result.
+    // Whether a term holds a text in the case, on either row.
+    private static bool HoldsText(Role role, (decimal? Left, decimal? Right) amount) => role is Role.Text && (amount.Left is not null || amount.Right is not null);
+
+    // The example kinds docs/RESULTS.md lists under "Format version 1 results that changed", read from the case and not from the result. They label the cause a case carries and do not decide anything.
     public static string[] Kinds(Finding finding)
     {
         var grid = finding.Case;
@@ -527,18 +737,28 @@ internal static class Issue73FormatOneGrid
         var feeMoves = FeeMoves(grid);
         var shut = grid.Gate is not ("Y", "Y");
         var kinds = new List<string>();
-        if (shape.Accrued is Role.Exempt && Differ(grid.Accrued.Left, grid.Accrued.Right))
+        if (shape.Accrued is Role.Exempt or Role.ExemptGated && Differ(grid.Accrued.Left, grid.Accrued.Right) && (shape.Accrued is Role.Exempt || shut is false))
             kinds.Add("accrued exempt and differs");
-        if (shape.Fees is Role.Exempt && Differ(grid.Fees.Left, grid.Fees.Right))
+        if (shape.Fees is Role.Exempt or Role.ExemptGated && Differ(grid.Fees.Left, grid.Fees.Right) && (shape.Fees is Role.Exempt || shut is false))
             kinds.Add("fees exempt and differs");
         if (shape.Accrued is Role.Gated && shut)
             kinds.Add("accrued compared but not written on the row");
         if (shape.Fees is Role.Gated && shut)
             kinds.Add("fees compared but not written on the row");
-        if (shape.Fees is Role.Inferred && CannotInfer(grid, asset, side, shape.Accrued is not Role.Gated || grid.Gate.Left is "Y", shape.Accrued is not Role.Gated || grid.Gate.Right is "Y"))
+        if ((shape.Quantity is Role.Gated || shape.Price is Role.Gated) && shut)
+            kinds.Add("quantity or price compared but not written on the row");
+        if ((shape.Accrued is Role.ExemptGated || shape.Fees is Role.ExemptGated) && shut)
+            kinds.Add("exempt accrued or fees not written on the row");
+        if (HoldsText(shape.Quantity, grid.Quantity) || HoldsText(shape.Price, grid.Price) || HoldsText(shape.Accrued, grid.Accrued) || HoldsText(shape.Fees, grid.Fees))
+            kinds.Add("term declared Text");
+        if (shape.Quantity is Role.AbsentColumn || shape.Price is Role.AbsentColumn || shape.Accrued is Role.AbsentColumn || shape.Fees is Role.AbsentColumn)
+            kinds.Add("term read from a column the source lacks");
+        if (shape.Fees is Role.Inferred && (CannotInfer(grid, left: true) || CannotInfer(grid, left: false)))
             kinds.Add("street fee cannot be inferred");
         if (shape.Asset is Selector.Undeclared)
             kinds.Add("asset class not declared");
+        else if (shape.Asset is Selector.AbsentColumn)
+            kinds.Add("asset class read from a column the source lacks");
         else if (asset.Left is null || asset.Right is null)
             kinds.Add("asset class declared but not written on the row");
         else if (asset is ("", ""))
@@ -549,6 +769,10 @@ internal static class Issue73FormatOneGrid
         {
             if (feeMoves)
                 kinds.Add("side not declared and the fee moves");
+        }
+        else if (shape.Side is Selector.AbsentColumn)
+        {
+            kinds.Add("side read from a column the source lacks");
         }
         else if (side.Left is null || side.Right is null)
         {
