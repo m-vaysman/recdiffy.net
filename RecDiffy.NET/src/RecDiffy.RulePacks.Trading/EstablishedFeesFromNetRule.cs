@@ -49,12 +49,12 @@ internal sealed class EstablishedFeesFromNetRule(string to, int scale, MidpointM
         };
 
     private Accrual Accrued(RowContext row) =>
-        (DecimalCells.Of(row, TradeFields.Accrued), establishesAccrued, row.EmptyReasonOf(TradeFields.Accrued)) switch
+        (DecimalCells.Of(row, TradeFields.Accrued), establishesAccrued is false || SourceInputs.Open(row, TradeFields.Accrued), row.EmptyReasonOf(TradeFields.Accrued)) switch
         {
             ({ } amount, _, _) => new Accrual(amount, null),
-            (null, false, _) or (null, true, EmptyReason.BlankInSource or EmptyReason.NeverWritten) => Documented(row),
-            (null, true, EmptyReason.NotEmpty) => new Accrual(null, EmptyReason.Unreadable),
-            (null, true, var why) => new Accrual(null, why),
+            (null, true, _) => Documented(row),
+            (null, false, EmptyReason.NotEmpty) => new Accrual(null, EmptyReason.Unreadable),
+            (null, false, var why) => new Accrual(null, why),
         };
 
     private static Accrual Documented(RowContext row) =>

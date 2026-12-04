@@ -17,10 +17,11 @@ public class Issue73FeesFromNetRuleTests
 
     private static readonly FieldSchema Schema = new([new FieldDeclaration("Fees", FieldType.Decimal, FieldRole.Economic, 2)]);
 
-    private static readonly EmptyReason[] Established = [EmptyReason.BlankInSource, EmptyReason.NeverWritten];
+    private static readonly EmptyReason[] Established = [EmptyReason.BlankInSource];
 
     private static readonly EmptyReason[] NotEstablished =
     [
+        EmptyReason.NeverWritten,
         EmptyReason.ErasedByRule,
         EmptyReason.Unreadable,
         EmptyReason.ColumnAbsent,
@@ -121,8 +122,6 @@ public class Issue73FeesFromNetRuleTests
     [InlineData(EmptyReason.BlankInSource, "SELL", "Equity", -15)]
     [InlineData(EmptyReason.BlankInSource, "PAY_FIXED", "Equity", 15)]
     [InlineData(EmptyReason.BlankInSource, "REC_FIXED", "Forward", -15)]
-    [InlineData(EmptyReason.NeverWritten, "BUY", "Equity", 15)]
-    [InlineData(EmptyReason.NeverWritten, "SELL", "Forward", -15)]
     public void A_blank_the_source_states_and_an_accrued_no_rule_wrote_are_zero_on_an_equity_or_a_forward(EmptyReason reason, string side, string asset, int expected)
     {
         var row = Apply(Registered(formatTwo: true), Trade(side, asset, Accrued(reason)));
@@ -144,8 +143,6 @@ public class Issue73FeesFromNetRuleTests
     [InlineData(EmptyReason.BlankInSource, "Bond")]
     [InlineData(EmptyReason.BlankInSource, "Swap")]
     [InlineData(EmptyReason.BlankInSource, "Corporate")]
-    [InlineData(EmptyReason.NeverWritten, "Bond")]
-    [InlineData(EmptyReason.NeverWritten, "Swap")]
     public void An_accrued_that_is_blank_has_no_default_on_any_other_asset_class_and_the_fee_stays_unknown(EmptyReason reason, string asset)
     {
         var row = Apply(Registered(formatTwo: true), Trade("BUY", asset, Accrued(reason)));
@@ -156,6 +153,7 @@ public class Issue73FeesFromNetRuleTests
     // The accrued was written and could not be established: never zero, and the reason the field holds is the reason the fee holds.
 
     [Theory]
+    [InlineData(EmptyReason.NeverWritten)]
     [InlineData(EmptyReason.ErasedByRule)]
     [InlineData(EmptyReason.Unreadable)]
     [InlineData(EmptyReason.ColumnAbsent)]
@@ -302,7 +300,7 @@ public class Issue73FeesFromNetRuleTests
         Assert.NotEmpty(differences);
         Assert.All(differences, item =>
         {
-            Assert.True(item.Row.IsNull("Accrued") is false || item.Row.EmptyReasonOf("Accrued") is not (EmptyReason.BlankInSource or EmptyReason.NeverWritten), item.Label);
+            Assert.True(item.Row.Values.TryGetValue("Accrued", out var cell) && (cell.IsNull is false || cell.Reason is not EmptyReason.BlankInSource), item.Label);
             Assert.Contains("Fees=Decimal/True/", item.Current, StringComparison.Ordinal);
         });
     }
