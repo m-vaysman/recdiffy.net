@@ -256,7 +256,9 @@ A condition is used by a rule's `when`, a field's `applicableWhen`, and a tolera
   - A Symbol, Identifier or Text field, or a source column, takes text, compared exactly (a column is trimmed first). A number there is `NumberOperandOnTextSubject`, so `bond` still does not equal `Bond`.
   - `""` names a blank for every subject, and every item of an `in` list follows these rules on its own.
   - A condition on a field whose value is empty is unknown, not false, and the engine does not fall back to a source column of the same name. A diff condition that is unknown leaves the entry Unresolved with the cause `ApplicabilityUnknown`. A name is a declared field when one is declared, and otherwise a listed source column.
-  - A route's `equals` follows the same rule, so `route.byField` with `"equals": 100` routes a row holding `100.00`.
+  - A route's `equals` follows the same rule, so `route.byField` with `"equals": 100` routes a row holding `100.00`. A route names a declared field only: a route on a name that is only a source column is `UnknownField`, in version 2 as in version 1.
+  - A number operand holds exactly or it is refused: a number with more than 28 significant digits, or one whose exponent is too small for a decimal, is `OperandNotDecimal`. `100.250` and `1.0025e2` are accepted and are the operand `100.25`.
+  - Format version 1 does not read a number operand. An unquoted operand in a condition makes the reader throw `InvalidOperationException`, and an unquoted route `equals` is reported as `WrongType` and left out, so the route is `MissingParameter`. Write the operand as text. This is how version 1 has always behaved, and it is not changed.
   - A number operand in a document of any other format version is refused with `NumberOperandNeedsVersion2`; a version 1 profile with a quoted operand compiles, hashes and runs as it always did. In the plan and the profile hash, `100` and `100.00` are one operand, and a number is distinct from text of the same digits.
 
 ## `consolidation`: lifecycles and packages
@@ -326,6 +328,8 @@ A path takes the rows its route accepts, matches them with its passes, and compa
 - **Routes on different fields compile.** A row both accept goes to the earlier path.
 - **The value compared** is the field's value, so a decimal at scale 2 is `1.50`, not `1.5`.
 - **`"equals": ""`** takes the rows whose `field` is blank, as a condition and a side-by-side filter read the same cell. Blank means null, an empty string, or whitespace only, from any source, so the route takes the blank rows of a CSV or Excel file too.
+- **Version 2 takes only a blank the source states.** A field that no rule wrote, or that an unknown condition left empty, is unknown, not blank. A row whose route field is unknown is on no route, and shows as `LeftOnly` or `RightOnly`.
+- **A route names a declared field.** A name that is only a source column is `UnknownField`, in both versions, and the read contract does not resolve it to a column.
 - **A row no route accepts** gets its own `LeftOnly` or `RightOnly` entry, marked `Unrouted`.
 
 ### `passes`
@@ -456,7 +460,7 @@ Set `"formatVersion": 2` for a strict profile. Version 1 compiles and hashes exa
 - **Rule arguments are checked** for a rule that declares them (every core and trading rule): `UnknownArgument` for a name the rule does not read, and `InvalidParameter` for a value of the wrong kind (text, list or object). A rule that declares nothing is not checked.
 - **`MissingScale`:** a Decimal that is compared (Key or Economic) or conserved by a group pass must write `scale`. Version 1 reads a missing scale as 0.
 - **`MissingColumns`:** each side must list `sources.<side>.columns`. `UnknownColumn` also applies when a diff condition names a column that only one side lists.
-- **What each name reads is decided at compile and listed in the plan.** A rule `when`, a diff condition and a route name the declared field when there is one, and otherwise the listed column. A rule argument names what its rule declares:
+- **What each name reads is decided at compile and listed in the plan.** A rule `when` and a diff condition name the declared field when there is one, and otherwise the listed column. A route names a declared field only. A rule argument names what its rule declares:
   - A source column: `from` of every core rule. A declared field of that name is not enough, so a `from` the side does not list is `UnknownColumn`.
   - A declared field: `formatBy` of `date.parse`, `fields` of `required.present`, `asset` of `side.resolve`.
   - The column when the side lists it, and otherwise the declared field: `from` of `quantity.absolute`, `price.from32nds`, `party.resolveLei` and `party.resolveAlias`; `code`, `quantity` and `perspective` of `side.resolve`; `perspective` of `cash.toPerspective`. When it is the field, an earlier rule of the side must write it, or compile fails with `FieldReadBeforeWrite`. The rule reads what the plan says and never the other: a column is read from the source, and a blank or unreadable cell is not replaced by the field of the same name or by an earlier value; a field is read as its value and its state, and one that holds nothing the source stated is not an answer.
