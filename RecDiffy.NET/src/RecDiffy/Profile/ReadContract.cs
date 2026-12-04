@@ -73,7 +73,6 @@ internal static class ReadResolver
         public static Walk Start { get; } = new(ImmutableHashSet.Create<string>(StringComparer.Ordinal), [], []);
     }
 
-    // A condition names the declared field when there is one, and otherwise the listed column.
     public static ResolvedRead? Subject(string name, FieldSchema schema, IReadOnlySet<string> listed)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -82,7 +81,6 @@ internal static class ReadResolver
         return Field(name, schema) ?? Column(name, listed);
     }
 
-    // A rule argument names what its rule declares: a column, a field, or the column when the side lists one and otherwise the field.
     public static ResolvedRead? Argument(ReadTarget target, string name, FieldSchema schema, IReadOnlySet<string> listed)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -121,7 +119,6 @@ internal static class ReadResolver
             [.. left.Errors, .. right.Errors, .. paths.SelectMany(path => path.Errors)]);
     }
 
-    // The rules in the order the side runs them, each resolved against what the rules before it write.
     private static Walk SideReads(ProfileDocument document, RuleRegistry registry, IReadOnlyDictionary<string, SideCompilation> sides, Scope scope)
     {
         var positions = document.Normalization.TryGetValue(scope.Side, out var normalization)
@@ -164,7 +161,6 @@ internal static class ReadResolver
     private static RuleRead Read(string? argument, ResolvedRead read, IReadOnlySet<string> written) =>
         new(argument, read, read.Source is ReadSource.Field && written.Contains(read.Name));
 
-    // The names one argument gives: its text, each item of its list, or the rule's default when the call leaves it out.
     private static IEnumerable<Named> Names(SourceArgument source, RuleCall call) =>
         source switch
         {
@@ -198,7 +194,6 @@ internal static class ReadResolver
         };
     }
 
-    // The one type a rule declares, or, for a rule that declares several, the type of the field it writes.
     private static FieldType? WritesType(RuleDeclaration declaration, INormalizationRule rule, FieldSchema schema) =>
         declaration.Writes switch
         {

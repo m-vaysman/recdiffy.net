@@ -250,7 +250,6 @@ internal static class ProfileCompiler
     private static IReadOnlyList<CompiledRule> SideRules(IReadOnlyDictionary<string, SideCompilation> sides, string name) =>
         sides.TryGetValue(name, out var side) ? side.Rules : [];
 
-    // A format version 2 rule runs its condition as the compiled read contract fixed it: its subject, and its operands as typed values.
     // A profile of format version 2 that compiled has a contract for every rule. Anything else is a defect, not a profile with no conditions.
     internal static IReadOnlyList<CompiledRule> Conditioned(IReadOnlyList<CompiledRule> rules, ImmutableArray<RuleReads>? reads, int formatVersion) =>
         (reads, formatVersion) switch
