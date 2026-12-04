@@ -102,7 +102,7 @@ public sealed record RowContext
     public RowContext Write(string field, CanonicalCell cell, string ruleId, string? raw, string? canonical) =>
         this with
         {
-            Values = Values.SetItem(field, Classified(field, cell, raw)),
+            Values = EmptyReasonPrecedence.Place(Values, field, Classified(field, cell, raw)),
             Traces = Traces.Add(new TraceStep(ruleId, field, raw, canonical)),
         };
 
