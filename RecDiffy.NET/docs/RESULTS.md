@@ -96,13 +96,15 @@ The trading pack registers attributions that explain one field's difference by a
 
 A profile of format version 1 keeps its plan, its hash and every result, with these exceptions. Each is a case where `trading.netCash` used to explain a net cash difference that the profile had not accepted, and now leaves it a `Break`, because an explanation needs every input accepted and an unknown input is never read as 0.
 
-- **Accrued differs between the sides** (for example 5 and 15), each side exempt by `applicableWhen`, and the fee within tolerance: net cash was `WithinTolerance`, now `Break`.
+- **Accrued differs between the sides** (for example 5 and 15), each side exempt by `applicableWhen`, and the fee within tolerance: net cash was `WithinTolerance`, now `Break`. So does a fee that is exempt the same way and differs (for example 0.00 and 0.50).
 - **An equity's accrued is blank on one side and 5.00 on the other**, exempt, and the fee moves: was `WithinTolerance`, now `Break`.
 - **Asset class blank on both sides**, price within tolerance: was `WithinTolerance`, now `Break`, because an empty asset class is never priced.
-- **Asset class Equity on one side and Bond on the other**, price within tolerance: was `WithinTolerance`, now `Break`, because the selector must be the same on both sides.
-- **Side BUY on one side and SELL on the other**, and the fee moves: was `WithinTolerance`, now `Break`.
+- **Asset class Equity on one side and Bond on the other**, or Equity on one side and blank on the other, price within tolerance: was `WithinTolerance`, now `Break`, because the selector must be the same on both sides.
+- **Side BUY on one side and SELL on the other**, or BUY on one side and blank on the other, whether or not the fee moves: was `WithinTolerance`, now `Break`, because the selector must be the same on both sides.
 - **Side blank on both rows and the fee moves**: was `WithinTolerance`, now `Break`, because no sign can be given to a fee that moved.
 - **A corporate trade whose street fee cannot be inferred**, with `trading.netCash`: was `WithinTolerance`, attributed to Price, now `Break` with no attribution.
+
+A format version 1 result only ever gets stricter. It is never more favourable than the result of the release before the read contract, and where its outcome is the same, every other part of the result is the same too: `FieldDiff.AttributedTo` names the roots that moved, as it did, even when the explanation is no longer accepted and net cash stays a `Break`. A net cash term that is not a compared field of the entry (declared with role `Identity`, or not declared) is a `Break` in format version 1, as it was. [Issue73FormatOneDifferentialTests.cs](../src/RecDiffy.Tests/Issue73FormatOneDifferentialTests.cs) runs a generated grid of format version 1 net cash and pro rata entries through the registered attributions and through the ones that ran before, and fails on any result that is more favourable, any attribution that differs where the outcome is the same, and any less favourable result that is not one of the kinds above.
 
 No other format version 1 plan, hash, condition, route, source number or empty reason changed.
 
