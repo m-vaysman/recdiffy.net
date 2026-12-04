@@ -3,11 +3,17 @@ using RecDiffy.Results;
 
 namespace RecDiffy.RulePacks.Trading;
 
-internal sealed class AcceptedTermsNetCashAttribution : IAttribution
+internal sealed class AcceptedTermsNetCashAttribution : IAttribution, IFormatOneAttribution
 {
     private static readonly string[] NetCashRoots = ["Quantity", "Price", "Accrued", "Fees"];
 
+#pragma warning disable CS0618 // A format version 1 profile keeps the explanation the replaced attribution gave, and the read contract only takes it away.
+    private static readonly DomainNetCashAttribution Released = new();
+#pragma warning restore CS0618
+
     public string Name => "trading.netCash";
+
+    public IAttribution FormatOne => Released;
 
     public ImmutableArray<string> Roots { get; } = ["Quantity", "Price"];
 

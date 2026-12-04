@@ -53,8 +53,10 @@ internal sealed class DiffPlan
         var attribution = declared?.Attributed ?? declared?.Tolerance.Attributed;
         var compared = typing?.Reads?.Compared.GetValueOrDefault(field.Name);
         var inputs = attributions.InputsOf(attribution);
-        return new DiffStep(field, declared?.Tolerance, attribution, attributions.Find(attribution), declared?.ApplicableWhen, Combine: declared?.Combine)
+        var formula = attributions.Find(attribution);
+        return new DiffStep(field, declared?.Tolerance, attribution, formula, declared?.ApplicableWhen, Combine: declared?.Combine)
         {
+            FormatOne = typing is null && formula is IFormatOneAttribution released ? released.FormatOne : null,
             Inputs = inputs,
             Undeclared = inputs is null ? [] : [.. inputs.Inputs.Where(input => declaredFields.All(declared => !string.Equals(declared.Name, input.Field, StringComparison.Ordinal)))],
             ApplicableTyped = typing is { } applicable ? compared?.ApplicableTyped ?? Typed(declared?.ApplicableWhen, applicable.Fields) : null,
@@ -72,6 +74,9 @@ internal sealed record DiffStep(FieldDeclaration Field, ToleranceDeclaration? To
     public TypedWhen? ApplicableTyped { get; init; }
 
     public TypedWhen? ToleranceTyped { get; init; }
+
+    // Format version 1: the attribution as it explained a difference before the read contract. Null when it did not change, and in format version 2.
+    public IAttribution? FormatOne { get; init; }
 
     // What the attribution named for this field reads, as it declares. Null when it declares none, or there is no attribution.
     public AttributionInputs? Inputs { get; init; }
@@ -256,6 +261,7 @@ internal static partial class FieldDiffer
             ? score.Outcome
             : step.Formula switch
             {
+                { } attribution when plan.Evidenced is false => FormatOne(step, attribution, score, roots, plan, left, right).Outcome,
                 { } attribution => AttributionGate.Of(step, roots, left, right, score.Number, plan.Midpoint, plan.Evidenced) switch
                 {
                     AttributionVerdict.Explained => attribution.Outcome(roots),
@@ -267,6 +273,7 @@ internal static partial class FieldDiffer
 
     private static ImmutableArray<string> Roots(DiffStep step, FieldScore score, RootOutcomes outcomes, DiffPlan plan, RowContext left, RowContext right) => step.Formula switch
     {
+        { } attribution when plan.Evidenced is false => FormatOne(step, attribution, score, outcomes, plan, left, right).AttributedTo,
         { } attribution when AttributionGate.Of(step, outcomes, left, right, score.Number, plan.Midpoint, plan.Evidenced) is AttributionVerdict.Explained => attribution.AttributedTo(outcomes),
         _ => [],
     };
