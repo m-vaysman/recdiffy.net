@@ -48,12 +48,12 @@ public class Issue73FormatOneDifferentialTests(ITestOutputHelper output)
         output.WriteLine("reached with no other kind listed:\n" + string.Join("\n", report.Alone.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"  {pair.Key}: {pair.Value}")));
         output.WriteLine(string.Join("\n", report.LessFavourable.Where(finding => finding.Field is "NetCash" && Kinds(finding).Length == 1).GroupBy(finding => Kinds(finding)[0], StringComparer.Ordinal)
             .SelectMany(group => group.Take(1).Select(finding => $"  e.g. [{group.Key}] {finding.Case.Describe()}: {finding.Before} [{finding.BeforeTo}] to {finding.Now} [{finding.NowTo}]"))));
+        Assert.True(report.Offenders.Length == 0, string.Join("\n", report.Offenders.Take(25)) + $"\n({report.Offenders.Length} in all)");
         Assert.True(report.Cases >= 100_000, "The grid is over a hundred thousand cases.");
         Assert.True(report.Declined >= 1_000 && report.Declined < report.Explained, "The rule declines thousands of explanations, and not all of them.");
         Assert.All(Issue73FormatOneRule.AllReasons, reason => Assert.True(report.Reasons.ContainsKey(reason), "never the reason of a declined explanation: " + reason));
         Assert.All(ListedKinds, kind => Assert.True(report.Kinds.ContainsKey(kind), kind));
         Assert.All(ListedKinds, kind => Assert.True(report.Alone.ContainsKey(kind), "never reached with no other kind listed: " + kind));
-        Assert.True(report.Offenders.Length == 0, string.Join("\n", report.Offenders.Take(25)) + $"\n({report.Offenders.Length} in all)");
     }
 
     [Fact]
