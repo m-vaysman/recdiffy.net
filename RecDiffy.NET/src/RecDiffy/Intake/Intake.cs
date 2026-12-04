@@ -57,17 +57,19 @@ internal static class Intake
     // Version 2: a rule's condition is true, false or unknown. When it is unknown the engine cannot know whether the rule's value
     // belongs on this row, so the rule does not run and writes an unknown into each field it writes (model 4.6).
     private static RowContext Gated(CompiledRule rule, RowContext row) =>
-        TypedWhenTruth.Of(rule.Typed, row) switch
-        {
-            Truth.Yes => Invoke(rule, row),
-            Truth.No => row,
-            _ => rule.Rule.Writes.Aggregate(row, (current, write) => current.Write(
-                write.Name,
-                CanonicalCell.Null(current.Values.TryGetValue(write.Name, out var held) ? held.Type : FieldType.Text, EmptyReason.ConditionUnknown),
-                rule.Rule.RuleId,
-                null,
-                null)),
-        };
+        rule is { When: not null, Typed: null }
+            ? throw new InvalidOperationException($"Rule '{rule.Rule.RuleId}' has a condition and no typed condition. A profile of format version 2 compiles a typed condition for every condition, and a rule without one would run on every row.")
+            : TypedWhenTruth.Of(rule.Typed, row) switch
+            {
+                Truth.Yes => Invoke(rule, row),
+                Truth.No => row,
+                _ => rule.Rule.Writes.Aggregate(row, (current, write) => current.Write(
+                    write.Name,
+                    CanonicalCell.Null(current.Values.TryGetValue(write.Name, out var held) ? held.Type : FieldType.Text, EmptyReason.ConditionUnknown),
+                    rule.Rule.RuleId,
+                    null,
+                    null)),
+            };
 
     // Spec v3 §3.3: a cancel event (CANC) carries only a lifecycle event and skips the trade rules.
     private static bool SkipOnCancel(CompiledRule rule, RowContext row, string? actionField) =>
