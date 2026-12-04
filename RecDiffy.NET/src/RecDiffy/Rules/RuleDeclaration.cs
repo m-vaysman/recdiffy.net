@@ -28,7 +28,11 @@ internal enum ReadTarget
 /// <param name="Target">What the argument's value names.</param>
 /// <param name="Default">The name the rule reads when the call leaves the argument out. Null when the rule then reads nothing for it.</param>
 /// <param name="OnlyWith">The argument the call must also give for this one to be read. Null when it is read whenever it has a name.</param>
-internal sealed record SourceArgument(string Name, ReadTarget Target, string? Default = null, string? OnlyWith = null);
+internal sealed record SourceArgument(string Name, ReadTarget Target, string? Default = null, string? OnlyWith = null)
+{
+    /// <summary>True when the rule reads the argument's value as text. In format version 2 such an argument may not name a Decimal or a Date field, whose display text is not stable.</summary>
+    public bool ReadAsText { get; init; }
+}
 
 /// <summary>
 /// What a registered rule states about itself, so that a format version 2 profile can be checked against it: the arguments
@@ -71,6 +75,9 @@ internal sealed record RuleDeclaration(IReadOnlyDictionary<string, ArgumentKind>
             ? this with { Sources = Sources.Add(argument) }
             : throw new ArgumentException($"'{argument.Name}' is not an argument the rule declares, so it cannot name what the rule reads.", nameof(argument));
 
+    public RuleDeclaration AsText(params string[] names) =>
+        this with { Sources = [.. Sources.Select(source => names.Contains(source.Name, StringComparer.Ordinal) ? source with { ReadAsText = true } : source)] };
+
     public RuleDeclaration Writing(params FieldType[] types) => this with { Writes = [.. types] };
 
     public RuleDeclaration WritingNumber(NumberOrigin origin) => this with { Writes = [FieldType.Decimal], Number = origin };
@@ -86,7 +93,7 @@ internal static class CoreRuleDeclarations
     public static RuleRegistry DeclareCoreRules(this RuleRegistry registry) => registry
         .Declare("decimal.parse", RuleDeclaration.Scalars("from", "to").Column("from").WritingNumber(NumberOrigin.Source))
         .Declare("decimal.scale", RuleDeclaration.Scalars("from", "to", "factor").Column("from").WritingNumber(NumberOrigin.Source))
-        .Declare("date.parse", RuleDeclaration.Of(["from", "to", "formatBy"], ["formats"], []).Column("from").Field("formatBy").Writing(FieldType.Date))
+        .Declare("date.parse", RuleDeclaration.Of(["from", "to", "formatBy"], ["formats"], []).Column("from").Field("formatBy").AsText("formatBy").Writing(FieldType.Date))
         .Declare("symbol.map", RuleDeclaration.Of(["from", "to", "passthrough"], [], ["map"]).Column("from").Writing(FieldType.Symbol))
         .Declare("identifier.map", RuleDeclaration.Scalars("from", "to", "scheme", "scope").Column("from").Writing(FieldType.Identifier))
         .Declare("text.copy", RuleDeclaration.Scalars("from", "to").Column("from").Writing(FieldType.Text))
