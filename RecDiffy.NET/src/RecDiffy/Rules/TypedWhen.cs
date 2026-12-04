@@ -20,11 +20,9 @@ internal readonly record struct TypedOperand(string Text, decimal? Number, DateO
 // declares one by the name, so a field that holds nothing is unknown, whatever a column of the same name holds.
 internal sealed record TypedWhen(string Field, ReadSource Source, WhenOperator Operator, ImmutableArray<TypedOperand> Operands)
 {
-    // A clause whose author names a blank is testing for one, so a blank the source states answers it.
-    public bool NamesBlank { get; } = Operands.Any(operand => operand.Number is null && string.IsNullOrWhiteSpace(operand.Text));
-
-    // A route that names the empty text takes a row whose field holds nothing.
-    public bool NamesEmpty { get; } = Operands.Any(operand => operand.Number is null && operand.Text.Length == 0);
+    // An operand names a blank when it is the empty text. A whitespace-only operand is text like any other. A clause or route whose
+    // author names a blank is testing for one, so a blank the source states answers it.
+    public bool NamesBlank { get; } = Operands.Any(operand => operand.Number is null && operand.Text.Length == 0);
 
     public static TypedWhen Of(WhenClause clause, ResolvedRead subject)
     {

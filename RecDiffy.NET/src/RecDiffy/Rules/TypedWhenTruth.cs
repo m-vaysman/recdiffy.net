@@ -38,7 +38,7 @@ internal static class TypedWhenTruth
     public static bool Routes(TypedWhen route, RowContext row) =>
         row.Values.TryGetValue(route.Field, out var cell) && cell.IsNull is false
             ? Holds(route, cell, row)
-            : route.NamesEmpty && row.EmptyReasonOf(route.Field) is EmptyReason.BlankInSource;
+            : route.NamesBlank && row.EmptyReasonOf(route.Field) is EmptyReason.BlankInSource;
 
     private static Truth OfField(TypedWhen when, RowContext row)
     {
