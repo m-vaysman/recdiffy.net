@@ -31,6 +31,6 @@ public sealed record FieldCoverage(
     /// <summary>The field is among the entry's differences as <see cref="FieldOutcome.Unresolved"/>. Format version 2 only; zero under version 1.</summary>
     public int Unresolved { get; init; }
 
-    /// <summary>The field was left out because the entry combines rows and the profile declares no way to combine it. Format version 2 only; zero under version 1. See <see cref="EvidenceState.NotCombined"/>. Not counted in <see cref="Measured"/>.</summary>
+    /// <summary>The field was left out because the entry combines rows and the profile declares <c>"combine": "none"</c> for it. Format version 2 only; zero under version 1. See <see cref="EvidenceState.NotCombined"/>. Not counted in <see cref="Measured"/>.</summary>
     public int NotCombined { get; init; }
 }

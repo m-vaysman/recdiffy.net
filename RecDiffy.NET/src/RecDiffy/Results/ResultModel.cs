@@ -163,7 +163,7 @@ public sealed record RunInfo(string ProfileHash, string ReferenceId, string Refe
 /// <see cref="IReconciliationResult.Rows"/> by <see cref="RowResult.Disposition"/>.
 /// </remarks>
 /// <param name="Matched">Counts entries: those whose alignment is <see cref="Alignment.Matched"/>.</param>
-/// <param name="Exact">Counts entries: the matched entries whose outcome is <see cref="FieldOutcome.Exact"/>. <c>Exact</c>, <c>WithinTolerance</c> and <c>Break</c> add up to <c>Matched</c>.</param>
+/// <param name="Exact">Counts entries: the matched entries whose outcome is <see cref="FieldOutcome.Exact"/>. Under format version 1, <c>Exact</c>, <c>WithinTolerance</c> and <c>Break</c> add up to <c>Matched</c>; under version 2, <see cref="Unresolved"/> and <see cref="NothingCompared"/> make up the rest.</param>
 /// <param name="WithinTolerance">Counts entries: the matched entries whose outcome is <see cref="FieldOutcome.WithinTolerance"/>.</param>
 /// <param name="Break">Counts entries: the matched entries whose outcome is <see cref="FieldOutcome.Break"/>.</param>
 /// <param name="LeftOnly">Counts entries: those whose alignment is <see cref="Alignment.LeftOnly"/>. One entry can hold several input rows, such as the legs of a package.</param>
@@ -187,7 +187,7 @@ public sealed record RunSummary(
     /// <summary>Per path, in the profile's order, and per compared field, in the path's declared order: how the field fared over the path's matched entries. A path with no matched entry has rows of zeros.</summary>
     public ImmutableArray<FieldCoverage> Coverage() => Rows;
 
-    /// <summary>Counts entries: the matched entries whose outcome is <see cref="FieldOutcome.Unresolved"/>. Only a profile of format version 2 produces them. With <see cref="NothingCompared"/>, <c>Exact</c>, <c>WithinTolerance</c> and <c>Break</c> they add up to <c>Matched</c>.</summary>
+    /// <summary>Counts entries: the matched entries whose outcome is <see cref="FieldOutcome.Unresolved"/>. Only a profile of format version 2 produces them. With <see cref="NothingCompared"/>, <c>Exact</c>, <c>WithinTolerance</c> and <c>Break</c> they add up to <c>Matched</c>. <c>Exact</c>, <c>WithinTolerance</c> and <c>Break</c> alone add up to <c>Matched</c> only under format version 1.</summary>
     public int Unresolved() => UnresolvedEntries;
 
     /// <summary>Counts entries: the matched entries whose outcome is <see cref="FieldOutcome.NothingCompared"/>. Only a profile of format version 2 produces them.</summary>
