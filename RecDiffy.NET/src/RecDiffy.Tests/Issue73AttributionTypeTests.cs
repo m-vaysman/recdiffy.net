@@ -30,6 +30,8 @@ public class Issue73AttributionTypeTests
 
     private static readonly string TextWriter = "{ \"rule\": \"text.copy\", \"from\": \"Amt\", \"to\": \"Amount\" }";
 
+    private static readonly string IdentifierWriter = "{ \"rule\": \"identifier.map\", \"from\": \"Amt\", \"to\": \"Amount\", \"scheme\": \"X\" }";
+
     private static string AmountProfile(int version, string type, string[] identify, string[] parse, string diff, int? scale = null) =>
         Profile(
             version,
@@ -53,9 +55,15 @@ public class Issue73AttributionTypeTests
     [Theory]
     [InlineData("Symbol")]
     [InlineData("Text")]
+    [InlineData("Identifier")]
     public void An_attribution_beside_a_field_that_is_not_a_decimal_is_refused(string type)
     {
-        var json = type is "Symbol" ? SymbolAmount(2, Beside) : AmountProfile(2, "Text", [TextWriter], [], Beside);
+        var json = type switch
+        {
+            "Symbol" => SymbolAmount(2, Beside),
+            "Text" => AmountProfile(2, "Text", [TextWriter], [], Beside),
+            _ => AmountProfile(2, "Identifier", [IdentifierWriter], [], Beside),
+        };
 
         var error = Assert.Single(Errors(json, Attributed));
 
@@ -143,6 +151,8 @@ public class Issue73AttributionTypeTests
         type switch
         {
             "Symbol" => Symbol(column, field),
+            "Text" => "{ \"rule\": \"text.copy\", \"from\": \"" + column + "\", \"to\": \"" + field + "\" }",
+            "Identifier" => "{ \"rule\": \"identifier.map\", \"from\": \"" + column + "\", \"to\": \"" + field + "\", \"scheme\": \"X\" }",
             "Date" => "{ \"rule\": \"date.parse\", \"from\": \"" + column + "\", \"to\": \"" + field + "\", \"formats\": [ \"yyyy-MM-dd\" ] }",
             _ => Number(column, field),
         };
@@ -157,7 +167,7 @@ public class Issue73AttributionTypeTests
 
     private static string Placed(string[] rules, string[] derive) =>
         SideText(
-            [.. rules.Where(rule => rule.Contains("symbol.map", StringComparison.Ordinal) || rule.Contains("text.copy", StringComparison.Ordinal))],
+            [.. rules.Where(rule => rule.Contains("symbol.map", StringComparison.Ordinal) || rule.Contains("text.copy", StringComparison.Ordinal) || rule.Contains("identifier.map", StringComparison.Ordinal))],
             [.. rules.Where(rule => rule.Contains("decimal.parse", StringComparison.Ordinal) || rule.Contains("date.parse", StringComparison.Ordinal))],
             derive,
             []);
@@ -167,17 +177,29 @@ public class Issue73AttributionTypeTests
 
     // The terms of the net cash explanation are numbers. A term that is declared as anything else would read as 0.
     [Theory]
-    [InlineData("Quantity")]
-    [InlineData("Price")]
-    [InlineData("Accrued")]
-    [InlineData("Fees")]
-    public void An_attribution_whose_term_is_not_a_decimal_field_is_refused(string term)
+    [InlineData("Quantity", "Symbol")]
+    [InlineData("Price", "Symbol")]
+    [InlineData("Accrued", "Symbol")]
+    [InlineData("Fees", "Symbol")]
+    [InlineData("Quantity", "Text")]
+    [InlineData("Price", "Text")]
+    [InlineData("Accrued", "Text")]
+    [InlineData("Fees", "Text")]
+    [InlineData("Quantity", "Date")]
+    [InlineData("Price", "Date")]
+    [InlineData("Accrued", "Date")]
+    [InlineData("Fees", "Date")]
+    [InlineData("Quantity", "Identifier")]
+    [InlineData("Price", "Identifier")]
+    [InlineData("Accrued", "Identifier")]
+    [InlineData("Fees", "Identifier")]
+    public void An_attribution_whose_term_is_not_a_decimal_field_is_refused(string term, string type)
     {
-        var error = Assert.Single(Errors(TradeWith(2, term, "Symbol"), TermCode));
+        var error = Assert.Single(Errors(TradeWith(2, term, type), TermCode));
 
         Assert.Contains("trading.netCash", error.Message, StringComparison.Ordinal);
         Assert.Contains("'" + term + "'", error.Message, StringComparison.Ordinal);
-        Assert.Contains("Symbol", error.Message, StringComparison.Ordinal);
+        Assert.Contains(type, error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
