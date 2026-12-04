@@ -56,14 +56,15 @@ internal static class ProfileParser
         if (errors.Count > 0)
             throw new ProfileCompileException(errors);
 
+        var formatVersion = root.Get("formatVersion").Element.GetInt32();
         var read = new ProfileDocument
         {
-            FormatVersion = root.Get("formatVersion").Element.GetInt32(),
+            FormatVersion = formatVersion,
             ProfileId = root.Get("profileId").Text(),
             Version = root.Get("version").Text(),
             Midpoint = ReadMidpoint(root),
             Fields = ReadFields(root),
-            Normalization = ReadNormalization(root),
+            Normalization = ReadNormalization(root, formatVersion is 2),
             Paths = ReadPaths(root),
             SourceKeys = ReadSourceKeys(root),
             Limits = ReadLimits(root),
@@ -164,32 +165,32 @@ internal static class ProfileParser
         return parsed;
     }
 
-    private static IReadOnlyDictionary<string, NormalizationSide> ReadNormalization(ProfileNode root) =>
+    private static IReadOnlyDictionary<string, NormalizationSide> ReadNormalization(ProfileNode root, bool typed) =>
         root.TryGetOfKind("normalization", JsonValueKind.Object, "an object", "not written", out var normalization)
             ? Sides(normalization, ProfileDiagnosticCodes.UnknownPhase).ToImmutableDictionary(
                 property => property.Name,
                 property => new NormalizationSide(
-                    ReadRules(property.Value, "identify"),
-                    ReadRules(property.Value, "parse"),
-                    ReadRules(property.Value, "derive"),
-                    ReadRules(property.Value, "validate")),
+                    ReadRules(property.Value, "identify", typed),
+                    ReadRules(property.Value, "parse", typed),
+                    ReadRules(property.Value, "derive", typed),
+                    ReadRules(property.Value, "validate", typed)),
                 StringComparer.Ordinal)
             : ImmutableDictionary<string, NormalizationSide>.Empty;
 
-    private static IReadOnlyList<RuleCall> ReadRules(ProfileNode side, string phase) =>
+    private static IReadOnlyList<RuleCall> ReadRules(ProfileNode side, string phase, bool typed) =>
         side.TryGetOfKind(phase, JsonValueKind.Array, "a list of rules", "no rules", out var rules)
-            ? [.. rules.Items().Select(ReadRule)]
+            ? [.. rules.Items().Select(rule => ReadRule(rule, typed))]
             : [];
 
     // A null argument is dropped. It is not stored as an empty string.
-    private static RuleCall ReadRule(ProfileNode rule)
+    private static RuleCall ReadRule(ProfileNode rule, bool typed)
     {
         var arguments = rule.Members().Where(property => property.Name is not ("rule" or "when")).ToArray();
         foreach (var dropped in arguments.Where(property => property.Value.Kind is JsonValueKind.Null))
             dropped.Value.Unusable("text, a number, true, false, a list or an object", "not written, so the argument is dropped");
         return new RuleCall(
             rule.Get("rule").Text(),
-            rule.TryGet("when", out var when) ? ReadWhen(when) : null,
+            rule.TryGet("when", out var when) ? ReadWhen(when, typed) : null,
             arguments.Where(property => property.Value.Kind is JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False)
                 .ToImmutableDictionary(property => property.Name, property => Scalar(property.Value.Element), StringComparer.Ordinal),
             arguments.Where(property => property.Value.Kind is JsonValueKind.Array)
@@ -211,23 +212,51 @@ internal static class ProfileParser
         _ => "",
     };
 
-    private static WhenClause ReadWhen(ProfileNode when) => new(
-        when.Get("field").Text(),
-        when.TryGet("equals", out var equals) ? equals.TextOrNull() : null,
-        when.TryGet("notEquals", out var notEquals) ? notEquals.TextOrNull() : null,
-        when.TryGet("in", out var inn) ? [.. inn.Items().Select(item => item.Text())] : null);
+    // Format version 2 reads a JSON number as an operand that is a number. Every other format version asks for text, as it
+    // always has, and a number throws.
+    private static WhenClause ReadWhen(ProfileNode when, bool typed)
+    {
+        var field = when.Get("field").Text();
+        var equals = when.TryGet("equals", out var equalsNode) ? Operand(equalsNode, typed, false) : default;
+        var notEquals = when.TryGet("notEquals", out var notEqualsNode) ? Operand(notEqualsNode, typed, false) : default;
+        var items = when.TryGet("in", out var inn) ? inn.Items().Select(item => Operand(item, typed, true)).ToArray() : null;
+        return new WhenClause(field, equals.Text, notEquals.Text, items is null ? null : [.. items.Select(item => item.Text!)])
+        {
+            Numbers = typed && (equals.Number is not null || notEquals.Number is not null || items is not null && items.Any(item => item.Number is not null))
+                ? new WhenNumbers(equals.Number, notEquals.Number, items is null ? null : [.. items.Select(item => item.Number)])
+                : null,
+        };
+    }
+
+    private static (string? Text, decimal? Number) Operand(ProfileNode node, bool typed, bool required) =>
+        typed && node.Kind is JsonValueKind.Number
+            ? NumberOperand(node)
+            : (required ? node.Text() : node.TextOrNull(), null);
+
+    // The text of a number operand is its invariant decimal text with no trailing zeros, so 100 and 100.00 are one operand.
+    private static (string? Text, decimal? Number) NumberOperand(ProfileNode node) =>
+        node.Element.TryGetDecimal(out var number)
+            ? (OperandNumbers.Text(number), OperandNumbers.Normalized(number))
+            : throw new ProfileCompileException([new ProfileError("OperandNotDecimal", $"{node.Path}: {node.Element.GetRawText()} is a number that a decimal cannot hold. Write a number of at most 28 digits.")]);
 
     private static IReadOnlyList<PathDeclaration> ReadPaths(ProfileNode root) =>
         [.. root.Get("paths").Items().Select(path => ReadPath(path, root.Get("formatVersion").Element.GetInt32() is 2))];
 
     private static PathDeclaration ReadPath(ProfileNode path, bool combines) => new(
         path.Get("id").Text(),
-        new RouteDeclaration(
-            path.Get("route").Get("rule").Text(),
-            Optional(path.Get("route"), "field"),
-            Optional(path.Get("route"), "equals")),
+        ReadRoute(path.Get("route"), combines),
         path.TryGet("passes", out var passes) ? [.. passes.Items().Select(pass => ReadPass(pass, combines))] : [],
         path.TryGet("diff", out var diff) ? ReadDiff(diff, combines) : null);
+
+    // Format version 2 reads a JSON number as the operand. Every other format version reads text only, and a number there is
+    // reported and left out, as it always was.
+    private static RouteDeclaration ReadRoute(ProfileNode route, bool typed)
+    {
+        var rule = route.Get("rule").Text();
+        var field = Optional(route, "field");
+        var number = typed && route.TryGet("equals", out var operand) && operand.Kind is JsonValueKind.Number ? NumberOperand(operand) : default;
+        return new RouteDeclaration(rule, field, number.Number is null ? Optional(route, "equals") : number.Text) { EqualsNumber = number.Number };
+    }
 
     // The conserveTolerance member is read only in a profile of format version 2. In version 1 it is an unknown member, reported and ignored.
     private static PassDeclaration ReadPass(ProfileNode pass, bool tolerant) => new(
@@ -264,16 +293,16 @@ internal static class ProfileParser
 
     // The combine member is read only in a profile of format version 2. In version 1 it is an unknown member, reported and ignored.
     private static FieldDiffDeclaration ReadFieldDiff(ProfileNode field, bool combines) => new(
-        field.TryGet("tolerance", out var tolerance) ? ReadTolerance(tolerance) : new ToleranceDeclaration("Exact", null, null, null, null),
+        field.TryGet("tolerance", out var tolerance) ? ReadTolerance(tolerance, combines) : new ToleranceDeclaration("Exact", null, null, null, null),
         Optional(field, "attributed"),
-        field.TryGet("applicableWhen", out var when) ? ReadWhen(when) : null)
+        field.TryGet("applicableWhen", out var when) ? ReadWhen(when, combines) : null)
     {
         Combine = combines ? Optional(field, "combine") : null,
     };
 
     // Kind is the first hit among both bounds, absolute, relative, attributed, then days.
     // A days value beside an absolute bound stays stored and does not set the kind.
-    private static ToleranceDeclaration ReadTolerance(ProfileNode tolerance)
+    private static ToleranceDeclaration ReadTolerance(ProfileNode tolerance, bool typed)
     {
         var absolute = DecimalOrNull(tolerance, "absolute");
         var relative = DecimalOrNull(tolerance, "relative");
@@ -302,7 +331,7 @@ internal static class ProfileParser
         };
         foreach (var name in unused)
             tolerance.Get(name).Note(ProfileDiagnosticCodes.ShadowedMember, $"has no effect: this tolerance is read as {kind}, which does not use it.");
-        return new ToleranceDeclaration(kind, absolute, relative, attributed, tolerance.TryGet("when", out var when) ? ReadWhen(when) : null, days);
+        return new ToleranceDeclaration(kind, absolute, relative, attributed, tolerance.TryGet("when", out var when) ? ReadWhen(when, typed) : null, days);
     }
 
     // A value of another kind is treated as absent, so the kind falls through to whatever remains.

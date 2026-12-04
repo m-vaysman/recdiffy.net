@@ -57,7 +57,7 @@ internal static class Intake
     // Version 2: a rule's condition is true, false or unknown. When it is unknown the engine cannot know whether the rule's value
     // belongs on this row, so the rule does not run and writes an unknown into each field it writes (model 4.6).
     private static RowContext Gated(CompiledRule rule, RowContext row) =>
-        WhenTruth.Of(rule.When, row) switch
+        TypedWhenTruth.Of(rule.Typed, row) switch
         {
             Truth.Yes => Invoke(rule, row),
             Truth.No => row,

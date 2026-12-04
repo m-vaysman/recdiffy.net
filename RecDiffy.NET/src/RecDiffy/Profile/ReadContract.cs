@@ -18,17 +18,29 @@ internal sealed record ResolvedRead(ReadSource Source, string Name, FieldDeclara
 // arguments say. WrittenEarlier is true for a field that an earlier rule of the same side writes, and false for a column.
 internal sealed record RuleRead(string? Argument, ResolvedRead Read, bool WrittenEarlier);
 
-// What one compiled rule reads and writes. Reads is null for a rule that declares nothing about what it reads.
-internal sealed record RuleReads(RuleRead? Condition, ImmutableArray<RuleRead>? Reads, FieldType? WritesType, NumberOrigin? WritesNumber);
+// What one compiled rule reads and writes. Reads is null for a rule that declares nothing about what it reads. Typed is the
+// rule's condition as the run reads it, with its operands fixed: null when the rule has no condition.
+internal sealed record RuleReads(RuleRead? Condition, ImmutableArray<RuleRead>? Reads, FieldType? WritesType, NumberOrigin? WritesNumber)
+{
+    public TypedWhen? Typed { get; init; }
+}
 
 internal sealed record AttributionRead(AttributionInputRole Role, ResolvedRead Read);
 
 // What the comparison of one field reads beside the field itself. A condition is held against the left row and the right row,
 // so a column it names is listed on both sides. Inputs is null when the field has no attribution or the attribution declares nothing.
-internal sealed record ComparedReads(ResolvedRead? ApplicableWhen, ResolvedRead? ToleranceWhen, ImmutableArray<AttributionRead>? Inputs);
+internal sealed record ComparedReads(ResolvedRead? ApplicableWhen, ResolvedRead? ToleranceWhen, ImmutableArray<AttributionRead>? Inputs)
+{
+    public TypedWhen? ApplicableTyped { get; init; }
+
+    public TypedWhen? ToleranceTyped { get; init; }
+}
 
 // Compared is keyed by the name of the field, for each field the path's diff declares.
-internal sealed record PathReads(ResolvedRead? Route, ImmutableDictionary<string, ComparedReads> Compared);
+internal sealed record PathReads(ResolvedRead? Route, ImmutableDictionary<string, ComparedReads> Compared)
+{
+    public TypedWhen? RouteTyped { get; init; }
+}
 
 // Left and Right are in the order of CompiledProfile.LeftRules and RightRules, one entry for each rule. Paths is in the order
 // of the document's paths.
@@ -103,8 +115,10 @@ internal static class ReadResolver
         var left = SideReads(document, registry, sides, new Scope("left", schema, leftColumns));
         var right = SideReads(document, registry, sides, new Scope("right", schema, rightColumns));
         var both = leftColumns.Intersect(rightColumns, StringComparer.Ordinal).ToImmutableHashSet(StringComparer.Ordinal);
-        ImmutableArray<PathReads> paths = [.. document.Paths.Select(path => PathOf(path, schema, both, registry.Attributions))];
-        return new ReadResolution(new ReadContract(left.Rules, right.Rules, paths), [.. left.Errors, .. right.Errors]);
+        var paths = document.Paths.Select((path, index) => PathOf(path, index, schema, both, registry.Attributions)).ToArray();
+        return new ReadResolution(
+            new ReadContract(left.Rules, right.Rules, [.. paths.Select(path => path.Reads)]),
+            [.. left.Errors, .. right.Errors, .. paths.SelectMany(path => path.Errors)]);
     }
 
     // The rules in the order the side runs them, each resolved against what the rules before it write.
@@ -127,11 +141,12 @@ internal static class ReadResolver
 
     private static (RuleReads Reads, IReadOnlyList<ProfileError> Errors) RuleOf(CompiledRule compiled, RuleDeclaration? declaration, string position, Scope scope, IReadOnlySet<string> written)
     {
-        var condition = compiled.When is { } when && Subject(when.Field, scope.Schema, scope.Listed) is { } subject
-            ? Read(null, subject, written)
-            : null;
+        var subject = compiled.When is { } when ? Subject(when.Field, scope.Schema, scope.Listed) : null;
+        var condition = subject is not null ? Read(null, subject, written) : null;
+        var typed = compiled.When is { } clause && subject is not null ? TypedWhen.Of(clause, subject) : null;
+        ProfileError[] operandErrors = compiled.When is { } checkedClause && subject is not null ? [.. StrictOperands.Errors($"{position}.when", subject, checkedClause)] : [];
         if (declaration is null || compiled.Call is not { } call)
-            return (new RuleReads(condition, null, null, null), []);
+            return (new RuleReads(condition, null, null, null) { Typed = typed }, operandErrors);
 
         var rule = compiled.Rule;
         var named = declaration.Sources.SelectMany(source => Names(source, call)).ToArray();
@@ -142,8 +157,8 @@ internal static class ReadResolver
             .Select(field => field.Name)
             .Where(name => arguments.Any(argument => argument.Read is { Source: ReadSource.Field } && argument.Read.Name == name) is false)
             .Select(name => Read(name == target ? "to" : null, Field(name, scope.Schema) ?? new ResolvedRead(ReadSource.Field, name, null), written));
-        ProfileError[] errors = [.. resolved.Select(entry => Refusal(compiled, entry.Name, entry.Read, position, scope, written)).OfType<ProfileError>()];
-        return (new RuleReads(condition, [.. arguments, .. always], WritesType(declaration, rule, scope.Schema), declaration.Number), errors);
+        ProfileError[] errors = [.. operandErrors, .. resolved.Select(entry => Refusal(compiled, entry.Name, entry.Read, position, scope, written)).OfType<ProfileError>()];
+        return (new RuleReads(condition, [.. arguments, .. always], WritesType(declaration, rule, scope.Schema), declaration.Number) { Typed = typed }, errors);
     }
 
     private static RuleRead Read(string? argument, ResolvedRead read, IReadOnlySet<string> written) =>
@@ -192,19 +207,45 @@ internal static class ReadResolver
             var several => rule.Writes is [var written] && schema.TryGet(written.Name, out var field) && several.Contains(field.Type) ? field.Type : null,
         };
 
-    private static PathReads PathOf(PathDeclaration path, FieldSchema schema, IReadOnlySet<string> both, AttributionRegistry attributions) =>
-        new(
-            path.Route is { Rule: "route.byField", Field: { } routed } ? Subject(routed, schema, both) : null,
-            (path.Diff?.Fields ?? ImmutableDictionary<string, FieldDiffDeclaration>.Empty)
-                .ToImmutableDictionary(pair => pair.Key, pair => ComparedOf(pair.Value, schema, both, attributions), StringComparer.Ordinal));
+    private static (PathReads Reads, IReadOnlyList<ProfileError> Errors) PathOf(PathDeclaration path, int index, FieldSchema schema, IReadOnlySet<string> both, AttributionRegistry attributions)
+    {
+        var where = $"paths[{index.ToInvariant()}]";
+        var route = path.Route is { Rule: "route.byField", Field: { } routed } ? Subject(routed, schema, both) : null;
+        var compared = (path.Diff?.Fields ?? ImmutableDictionary<string, FieldDiffDeclaration>.Empty)
+            .OrderBy(pair => pair.Key, StringComparer.Ordinal)
+            .Select(pair => (pair.Key, Result: ComparedOf(pair.Value, $"{where}.diff.fields.{pair.Key}", schema, both, attributions)))
+            .ToArray();
+        ProfileError[] errors = [.. route is null ? [] : StrictOperands.RouteErrors($"{where}.route", route, path.Route), .. compared.SelectMany(pair => pair.Result.Errors)];
+        return (
+            new PathReads(route, compared.ToImmutableDictionary(pair => pair.Key, pair => pair.Result.Reads, StringComparer.Ordinal))
+            {
+                RouteTyped = route is null ? null : TypedWhen.OfRoute(path.Route, route),
+            },
+            errors);
+    }
 
-    private static ComparedReads ComparedOf(FieldDiffDeclaration diff, FieldSchema schema, IReadOnlySet<string> both, AttributionRegistry attributions) =>
-        new(
-            diff.ApplicableWhen is { } applicable ? Subject(applicable.Field, schema, both) : null,
-            diff.Tolerance.When is { } when ? Subject(when.Field, schema, both) : null,
-            attributions.InputsOf(diff.Attributed ?? diff.Tolerance.Attributed) is { } inputs
-                ? [.. inputs.Inputs.Select(input => new AttributionRead(input.Role, Field(input.Field, schema) ?? new ResolvedRead(ReadSource.Field, input.Field, null)))]
-                : null);
+    private static (ComparedReads Reads, IReadOnlyList<ProfileError> Errors) ComparedOf(FieldDiffDeclaration diff, string where, FieldSchema schema, IReadOnlySet<string> both, AttributionRegistry attributions)
+    {
+        var applicable = diff.ApplicableWhen is { } applicableWhen ? Subject(applicableWhen.Field, schema, both) : null;
+        var tolerance = diff.Tolerance.When is { } toleranceWhen ? Subject(toleranceWhen.Field, schema, both) : null;
+        ProfileError[] errors =
+        [
+            .. applicable is not null && diff.ApplicableWhen is { } applicableClause ? StrictOperands.Errors($"{where}.applicableWhen", applicable, applicableClause) : [],
+            .. tolerance is not null && diff.Tolerance.When is { } toleranceClause ? StrictOperands.Errors($"{where}.tolerance.when", tolerance, toleranceClause) : [],
+        ];
+        return (
+            new ComparedReads(
+                applicable,
+                tolerance,
+                attributions.InputsOf(diff.Attributed ?? diff.Tolerance.Attributed) is { } inputs
+                    ? [.. inputs.Inputs.Select(input => new AttributionRead(input.Role, Field(input.Field, schema) ?? new ResolvedRead(ReadSource.Field, input.Field, null)))]
+                    : null)
+            {
+                ApplicableTyped = applicable is not null && diff.ApplicableWhen is { } clause ? TypedWhen.Of(clause, applicable) : null,
+                ToleranceTyped = tolerance is not null && diff.Tolerance.When is { } toleranceCondition ? TypedWhen.Of(toleranceCondition, tolerance) : null,
+            },
+            errors);
+    }
 
     private static ResolvedRead? Column(string name, IReadOnlySet<string> listed) =>
         listed.Contains(name) ? new ResolvedRead(ReadSource.Column, name, null) : null;

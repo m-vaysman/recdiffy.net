@@ -10,7 +10,7 @@ internal static partial class FieldDiffer
     {
         if (step.NotCombined)
             return new FieldScore(FieldOutcome.NotCompared, 0m, 0, ScoreBasis.NotCombined);
-        var applies = WhenTruth.Applies(step.ApplicableWhen, left, right);
+        var applies = TypedWhenTruth.Applies(step.ApplicableTyped, left, right);
         if (applies is Truth.No)
             return new FieldScore(FieldOutcome.NotCompared, 0m, 0, ScoreBasis.Skipped);
         var name = step.Field.Name;
@@ -112,7 +112,7 @@ internal static partial class FieldDiffer
     }
 
     private static FieldScore Gap(DiffStep step, RowContext left, RowContext right, bool allowed, decimal number, int days) =>
-        (allowed, step.Tolerance is { } tolerance ? WhenTruth.Grants(tolerance.When, left, right) : Truth.No) switch
+        (allowed, step.Tolerance is not null ? TypedWhenTruth.Grants(step.ToleranceTyped, left, right) : Truth.No) switch
         {
             (true, Truth.Yes) => new FieldScore(FieldOutcome.WithinTolerance, number, days),
             (true, Truth.Unknown) => new FieldScore(FieldOutcome.Unresolved, number, days, ScoreBasis.ToleranceUnknown),

@@ -9,7 +9,7 @@ internal static class StrictProfile
     public static IEnumerable<ProfileError> Errors(ProfileDocument document, RuleRegistry registry, IReadOnlyDictionary<string, SideCompilation> sides) =>
         document.FormatVersion is 2
             ? [.. StrictReaderChecks.ReaderErrors(document), .. StrictReaderChecks.Arguments(document, registry), .. StrictScales.Errors(document), .. StrictCombine.Errors(document), .. StrictConserveTolerance.Errors(document), .. StrictColumns.Errors(document), .. StrictWriters.Errors(document, registry, sides)]
-            : [.. StrictConserveTolerance.OutsideVersion2(document)];
+            : [.. StrictConserveTolerance.OutsideVersion2(document), .. StrictOperands.OutsideVersion2(document)];
 
     // What every condition, rule argument and attribution of a format version 2 profile reads, decided here once, with the
     // refusal of a name that stands for nothing. A profile of any other format version has no read contract.
