@@ -47,7 +47,7 @@ internal static class ProfileCompiler
         ProfileError[] errors = [.. formatErrors, .. duplicateErrors, .. scaleErrors, .. readings.Errors, .. sides.Values.SelectMany(side => side.Errors), .. pathErrors, .. packageErrors, .. consolidationErrors, .. conditionErrors, .. attributionErrors, .. columnErrors, .. StrictProfile.Errors(document, registry, sides), .. reads.Errors];
         return errors.Length == 0
             ? new CompileOutcome(
-                PlanHash.ForVersion2(new CompiledProfile(document.ProfileId, document.Version, document.FormatVersion, Hash(document), document, Conditioned(SideRules(sides, "left"), reads.Contract?.Left), Conditioned(SideRules(sides, "right"), reads.Contract?.Right))
+                PlanHash.ForVersion2(new CompiledProfile(document.ProfileId, document.Version, document.FormatVersion, Hash(document), document, Conditioned(SideRules(sides, "left"), reads.Contract?.Left, document.FormatVersion), Conditioned(SideRules(sides, "right"), reads.Contract?.Right, document.FormatVersion))
                 {
                     Reading = readings.Sides.ToImmutableDictionary(pair => pair.Key, pair => pair.Value.Stamp(), StringComparer.Ordinal),
                     Attributions = registry.Attributions,
@@ -251,10 +251,14 @@ internal static class ProfileCompiler
         sides.TryGetValue(name, out var side) ? side.Rules : [];
 
     // A format version 2 rule runs its condition as the compiled read contract fixed it: its subject, and its operands as typed values.
-    private static IReadOnlyList<CompiledRule> Conditioned(IReadOnlyList<CompiledRule> rules, ImmutableArray<RuleReads>? reads) =>
-        reads is { } contract && contract.Length == rules.Count
-            ? [.. rules.Select((rule, index) => rule with { Typed = contract[index].Typed })]
-            : rules;
+    // A profile of format version 2 that compiled has a contract for every rule. Anything else is a defect, not a profile with no conditions.
+    internal static IReadOnlyList<CompiledRule> Conditioned(IReadOnlyList<CompiledRule> rules, ImmutableArray<RuleReads>? reads, int formatVersion) =>
+        (reads, formatVersion) switch
+        {
+            ({ } contract, _) when contract.Length == rules.Count => [.. rules.Select((rule, index) => rule with { Typed = contract[index].Typed })],
+            (_, 2) => throw new InvalidOperationException("A profile of format version 2 compiled without a typed condition for each of its rules: the read contract is missing, or does not hold one entry for each rule."),
+            _ => rules,
+        };
 
     private static string Hash(ProfileDocument document) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Canonical(document)))).ToLowerInvariant();

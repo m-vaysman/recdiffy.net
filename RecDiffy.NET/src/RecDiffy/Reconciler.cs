@@ -142,7 +142,7 @@ internal static class RunPipeline
     {
         for (var index = 0; index < paths.Count; index++)
         {
-            if (OnRoute(paths[index].Route, row, schema, routes?[index]))
+            if (OnRoute(paths[index].Route, row, schema, routes?[index], routes is not null))
                 return paths[index];
         }
 
@@ -154,11 +154,12 @@ internal static class RunPipeline
     // A blank cell reads as the empty text, so `"equals": ""` takes it, as a condition and a side-by-side filter read
     // the same cell (#337).
     // A profile of format version 2 routes on the typed route its read contract holds, so a row is routed on the same reading of its field that a condition on it uses. Version 1 routes on the field's text at its scale.
-    private static bool OnRoute(RouteDeclaration route, ConsolidatedRow row, IReadOnlyDictionary<string, FieldDeclaration> schema, TypedWhen? typed) =>
+    private static bool OnRoute(RouteDeclaration route, ConsolidatedRow row, IReadOnlyDictionary<string, FieldDeclaration> schema, TypedWhen? typed, bool version2) =>
         route.Rule switch
         {
             "route.all" => true,
             "route.byField" when typed is not null => TypedWhenTruth.Routes(typed, row.Context),
+            "route.byField" when version2 => throw new InvalidOperationException($"The route on '{route.Field}' has no typed route. A profile of format version 2 compiles one for every byField route, and the text route of format version 1 is not a substitute."),
             "route.byField" when route.Field is { } name && schema.TryGetValue(name, out var field) =>
                 (MatchKeys.ValueText(row.Context, field) ?? "") == route.EqualsValue,
             _ => false,
