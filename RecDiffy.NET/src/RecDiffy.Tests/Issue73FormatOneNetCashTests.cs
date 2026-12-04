@@ -15,9 +15,11 @@ public class Issue73FormatOneNetCashTests
     private const string PriceWithinFiveCents = "\"Price\": { \"tolerance\": { \"absolute\": 0.05 } }";
     private const string FeesWithinOne = "\"Fees\": { \"tolerance\": { \"absolute\": 1 } }";
     private const string Net = "\"NetCash\": { \"tolerance\": { \"attributed\": \"trading.netCash\" } }";
+    private const string NetWithinOne = "\"NetCash\": { \"attributed\": \"trading.netCash\", \"tolerance\": { \"absolute\": 1 } }";
+    private const string NetWithinFiveCents = "\"NetCash\": { \"attributed\": \"trading.netCash\", \"tolerance\": { \"absolute\": 0.05 } }";
 
     // A role for a term the profile declares, or null for a term it does not declare.
-    private static string Profile(int version, string? accruedRole, string? feesRole)
+    private static string Profile(int version, string? accruedRole, string? feesRole, string net = Net)
     {
         string[] fields =
         [
@@ -38,14 +40,14 @@ public class Issue73FormatOneNetCashTests
             .. feesRole is null ? Array.Empty<string>() : [Number("Fee", "Fees")],
             Number("Net", "NetCash"),
         ];
-        var diff = PriceWithinFiveCents + (feesRole is "Economic" ? ", " + FeesWithinOne : "") + ", " + Net;
+        var diff = PriceWithinFiveCents + (feesRole is "Economic" ? ", " + FeesWithinOne : "") + ", " + net;
         return Issue73ReadContractTests.Profile(version, Columns, fields, Side([KeyRule, Symbol("Side", "Side"), Symbol("Kind", "AssetClass")], parse), diff);
     }
 
-    private static FieldDiff NetCash(int version, string? accruedRole, string? feesRole, string left, string right)
+    private static FieldDiff NetCash(int version, string? accruedRole, string? feesRole, string left, string right, string net = Net)
     {
         var table = TradeColumns + "\n";
-        var result = SemanticsGroupAHarness.Run(Profile(version, accruedRole, feesRole), table + left, table + right);
+        var result = SemanticsGroupAHarness.Run(Profile(version, accruedRole, feesRole, net), table + left, table + right);
         return Assert.Single(result.Entries.SelectMany(entry => entry.Diffs), diff => diff.Field.Name == "NetCash");
     }
 
@@ -105,6 +107,40 @@ public class Issue73FormatOneNetCashTests
     public void Format_2_fees_that_are_not_compared_and_differ_leave_net_cash_a_break_with_no_attribution()
     {
         var diff = NetCash(2, "Economic", "Identity", Left, "R1,T1,BUY,Equity,100,10.01,0.00,0.50,1001.50");
+
+        Assert.Equal(FieldOutcome.Break, diff.Outcome);
+        Assert.Empty(diff.AttributedTo);
+    }
+
+    // The net cash difference of 0.10 is inside the field's own tolerance of 1, and the asset class differs between the sides, so the
+    // explanation is refused. The field keeps the outcome and the roots the release before the read contract gave (WithinTolerance,
+    // attributed to Price; and to Fees in the next case).
+    // Dropping the condition that the measured outcome is a Break turns this WithinTolerance into a Break.
+    [Fact]
+    public void Format_1_a_net_cash_difference_inside_its_own_tolerance_keeps_the_outcome_the_release_gave_when_the_asset_class_differs()
+    {
+        var diff = NetCash(1, "Economic", "Economic", "L1,T1,BUY,Equity,10,10.00,0.00,0.00,100.00", "R1,T1,BUY,Bond,10,10.01,0.00,0.00,100.10", NetWithinOne);
+
+        Assert.Equal(FieldOutcome.WithinTolerance, diff.Outcome);
+        Assert.Equal(["Price"], diff.AttributedTo, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Format_1_a_fee_inside_the_net_cash_tolerance_keeps_the_outcome_the_release_gave_when_the_asset_class_differs()
+    {
+        var diff = NetCash(1, "Economic", "Economic", "L1,T1,BUY,Equity,100,10.00,0.00,0.00,1000.00", "R1,T1,BUY,Bond,100,10.00,0.00,0.10,1000.10", NetWithinOne);
+
+        Assert.Equal(FieldOutcome.WithinTolerance, diff.Outcome);
+        Assert.Equal(["Fees"], diff.AttributedTo, StringComparer.Ordinal);
+    }
+
+    // The same rows with a tolerance of 0.05: the difference is past it, so the field is measured a Break, and the refused
+    // explanation leaves it one. The release before the read contract gave WithinTolerance, attributed to Price: this is one of the
+    // results RESULTS.md lists as stricter.
+    [Fact]
+    public void Format_1_a_net_cash_difference_past_its_own_tolerance_is_a_break_when_the_asset_class_differs()
+    {
+        var diff = NetCash(1, "Economic", "Economic", "L1,T1,BUY,Equity,10,10.00,0.00,0.00,100.00", "R1,T1,BUY,Bond,10,10.01,0.00,0.00,100.10", NetWithinFiveCents);
 
         Assert.Equal(FieldOutcome.Break, diff.Outcome);
         Assert.Empty(diff.AttributedTo);
