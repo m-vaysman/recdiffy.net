@@ -5,6 +5,8 @@ namespace RecDiffy.RulePacks.Trading;
 
 // Spec v3.1 §9.2 (fixture 2.0): a dealer-view row reports cash in the dealer's perspective, so its net cash is negated to the
 // internal view. Any other perspective, and a null or non-decimal amount, is left as read. Accrued is not touched.
+// Replaced by SourceCashToPerspectiveRule (product issue 73): reads a perspective that is not established as not inverting, and reads the field before the column. Nothing selects it.
+[Obsolete("Replaced by SourceCashToPerspectiveRule: reads a perspective that is not established as not inverting, and reads the field before the column. See product issue 73.")]
 internal sealed class CashToPerspectiveRule(string to, string perspective, string invertWhen) : INormalizationRule
 {
     public string RuleId => "cash.toPerspective";
