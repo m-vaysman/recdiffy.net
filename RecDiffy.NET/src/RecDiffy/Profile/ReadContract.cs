@@ -62,6 +62,8 @@ internal static class ReadResolver
 
     private const string FieldReadBeforeWrite = "FieldReadBeforeWrite";
 
+    private const string TextArgumentOnTypedField = "TextArgumentOnTypedField";
+
     // One side of the profile: its name, the declared fields, and the source columns it lists.
     private sealed record Scope(string Side, FieldSchema Schema, IReadOnlySet<string> Listed);
 
@@ -190,6 +192,8 @@ internal static class ReadResolver
                 new ProfileError(UnknownColumn, $"{where} names '{name.Name}' on the {scope.Side} side, which is neither a declared field nor a column listed in sources.{scope.Side}.columns."),
             ({ Source: ReadSource.Field }, _) when written.Contains(name.Name) is false && ownRead is false =>
                 new ProfileError(FieldReadBeforeWrite, $"{where}: {rule.RuleId} reads '{name.Name}', which sources.{scope.Side}.columns does not list, so it names the declared field, and no earlier rule on the {scope.Side} side writes that field."),
+            ({ Source: ReadSource.Field, Field: { Type: FieldType.Decimal or FieldType.Date } typed }, _) when name.Source.ReadAsText =>
+                new ProfileError(TextArgumentOnTypedField, $"{where}: {rule.RuleId} reads '{name.Source.Name}' as text, and '{name.Name}' is a {typed.Type} field, whose text is its formatted value, so equal values can read as different text (a Decimal keeps its scale: 1 and 1.00 differ). Name the source column that holds the text, or a Text, Symbol or Identifier field."),
             _ => null,
         };
     }
