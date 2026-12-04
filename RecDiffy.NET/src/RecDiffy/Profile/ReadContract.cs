@@ -263,18 +263,16 @@ internal static class ReadResolver
 
     private static IEnumerable<ProfileError> AttributionErrors(string where, string field, FieldDiffDeclaration diff, string attribution, AttributionInputs? inputs, FieldSchema schema)
     {
-        var beside = diff.Attributed is not null && schema.TryGet(field, out var compared) && compared.Type is not FieldType.Decimal
+        ProfileError[] beside = diff.Attributed is not null && schema.TryGet(field, out var compared) && compared.Type is not FieldType.Decimal
             ? [new ProfileError(AttributedOnNonDecimalField, $"{where}: attribution '{attribution}' is named beside '{field}', which is a {compared.Type} field. An attribution explains a difference in a Decimal field, and a cell that holds anything else reads as 0, so it would accept any difference. Declare '{field}' as a Decimal field, or leave the attribution out.")]
-            : Array.Empty<ProfileError>();
-        var read = (inputs?.Inputs ?? [])
-            .Select(input => (Input: input, Declared: schema.TryGet(input.Field, out var declared) ? declared : null))
-            .Where(entry => entry.Declared is not null);
+            : [];
+        var read = (inputs?.Inputs ?? []).SelectMany(input => schema.TryGet(input.Field, out var declared) ? new[] { (Input: input, Declared: declared) } : []);
         var terms = read
-            .Where(entry => entry.Input.Role is AttributionInputRole.Term && entry.Declared!.Type is not FieldType.Decimal)
-            .Select(entry => new ProfileError(AttributionTermNotDecimal, $"{where}: attribution '{attribution}' adds up '{entry.Input.Field}', which is a {entry.Declared!.Type} field. A term of its arithmetic must be a Decimal field, because a cell that holds anything else reads as 0. Declare '{entry.Input.Field}' as a Decimal field."));
+            .Where(entry => entry.Input.Role is AttributionInputRole.Term && entry.Declared.Type is not FieldType.Decimal)
+            .Select(entry => new ProfileError(AttributionTermNotDecimal, $"{where}: attribution '{attribution}' adds up '{entry.Input.Field}', which is a {entry.Declared.Type} field. A term of its arithmetic must be a Decimal field, because a cell that holds anything else reads as 0. Declare '{entry.Input.Field}' as a Decimal field."));
         var selectors = read
-            .Where(entry => entry.Input.Role is AttributionInputRole.Selector && entry.Declared!.Type is FieldType.Decimal or FieldType.Date)
-            .Select(entry => new ProfileError(TextArgumentOnTypedField, $"{where}: attribution '{attribution}' reads '{entry.Input.Field}' as text to choose its formula, and '{entry.Input.Field}' is a {entry.Declared!.Type} field, whose text is its formatted value, so equal values can read as different text (a Decimal keeps its scale: 1 and 1.00 differ). Declare '{entry.Input.Field}' as a Text, Symbol or Identifier field."));
+            .Where(entry => entry.Input.Role is AttributionInputRole.Selector && entry.Declared.Type is FieldType.Decimal or FieldType.Date)
+            .Select(entry => new ProfileError(TextArgumentOnTypedField, $"{where}: attribution '{attribution}' reads '{entry.Input.Field}' as text to choose its formula, and '{entry.Input.Field}' is a {entry.Declared.Type} field, whose text is its formatted value, so equal values can read as different text (a Decimal keeps its scale: 1 and 1.00 differ). Declare '{entry.Input.Field}' as a Text, Symbol or Identifier field."));
         return [.. beside, .. terms, .. selectors];
     }
 
