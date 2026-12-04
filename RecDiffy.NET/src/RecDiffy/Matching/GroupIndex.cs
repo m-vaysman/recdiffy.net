@@ -5,8 +5,6 @@ using RecDiffy.Rules;
 
 namespace RecDiffy;
 
-internal sealed record ReadyProposal(MatchProposal Proposal, MatchKey Block);
-
 // A row belongs to one block. Evaluate rewrites only blocks that contained a removed row.
 internal sealed record GroupIndex(
     string PassId,

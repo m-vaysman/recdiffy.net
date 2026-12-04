@@ -2,32 +2,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace RecDiffy.ExcelAddIn.ViewModels;
 
-public sealed record AddInSettings(bool IncludeExactMatches, bool OffersExplanation)
-{
-    public static AddInSettings Default { get; } = new(IncludeExactMatches: true, OffersExplanation: true);
-}
-
-public interface ISettingsStore
-{
-    AddInSettings Load();
-
-    string? Save(AddInSettings settings);
-}
-
-public sealed class SessionSettings : ISettingsStore
-{
-    private AddInSettings _settings = AddInSettings.Default;
-
-    public AddInSettings Load() => _settings;
-
-    public string? Save(AddInSettings settings)
-    {
-        ArgumentNullException.ThrowIfNull(settings);
-        _settings = settings;
-        return null;
-    }
-}
-
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly ISettingsStore _store;

@@ -3,8 +3,6 @@ using ExcelDna.Integration.CustomUI;
 
 namespace RecDiffy.ExcelAddIn.Tests.ComGuard;
 
-internal sealed record ComApproval(string Site, string Api, string Link);
-
 internal static class ApprovedComUses
 {
     public const string Where = "AGENTS.md, under \"Excel-DNA add-in\" and \"Approved COM uses\"";

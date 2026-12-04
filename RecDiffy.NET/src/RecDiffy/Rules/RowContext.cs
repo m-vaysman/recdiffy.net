@@ -3,27 +3,6 @@ using System.Globalization;
 
 namespace RecDiffy.Rules;
 
-public enum RulePhase
-{
-    Identify = 1,
-    Parse = 2,
-    Derive = 3,
-    Validate = 4,
-}
-
-public interface INormalizationRule
-{
-    string RuleId { get; }
-
-    RulePhase Phase { get; }
-
-    IReadOnlyList<FieldId> Reads { get; }
-
-    IReadOnlyList<FieldId> Writes { get; }
-
-    void Apply(ref RowContext row);
-}
-
 public sealed record RowContext
 {
     // Every row starts from this one empty table: writes return a new table and leave the shared one empty.

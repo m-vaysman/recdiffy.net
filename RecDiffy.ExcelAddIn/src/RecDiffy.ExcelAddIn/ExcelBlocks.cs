@@ -2,15 +2,6 @@ using RecDiffy.ExcelAddIn.ViewModels;
 
 namespace RecDiffy.ExcelAddIn;
 
-public sealed record SheetBlock(int Page, int FirstRow, IReadOnlyList<SheetRow> Rows, int ResultsAfter)
-{
-    public int Width => Math.Max(1, Rows.Max(row => row.Cells.Count));
-}
-
-public sealed record DateRun(int Column, int FirstRow, int LastRow, bool HasTime);
-
-public sealed record RowRun(int FirstRow, int LastRow);
-
 public static class ExcelBlocks
 {
     public const int BlockRows = 5_000;

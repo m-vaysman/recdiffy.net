@@ -5,8 +5,6 @@ using RecDiffy.Results;
 
 namespace RecDiffy.Extensions;
 
-internal sealed record ResultGroup<TLeft, TRight>(int Group, string Status, IReadOnlyList<TLeft> Left, IReadOnlyList<TRight> Right, string Diffs);
-
 internal static class ResultGroups
 {
     public static ResultGroup<TLeft, TRight>[] Of<TLeft, TRight>(RecResult<TLeft, TRight> result)
@@ -32,30 +30,4 @@ internal static class ResultGroups
 
     private static string Describe(IReconciliationResult result, IEnumerable<FieldDiff> diffs) =>
         string.Join(" · ", diffs.Select(diff => $"{diff.Field.Name} {result.Format(diff.Left)} → {result.Format(diff.Right)}"));
-}
-
-internal static class Properties
-{
-    public static PropertyInfo[] Of<T>() =>
-        [.. typeof(T)
-            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(property => property.CanRead && property.GetIndexParameters().Length == 0)];
-
-    public static Type ColumnType(PropertyInfo property) =>
-        Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
-
-    public static object Value<T>(PropertyInfo property, IReadOnlyList<T> items, int index) =>
-        index < items.Count && property.GetValue(items[index]) is { } value ? value : DBNull.Value;
-}
-
-internal static class Tables
-{
-    public static DataTable Build(string tableName, IEnumerable<(string Name, Type Type)> columns, IEnumerable<object?[]> rows)
-    {
-        var table = new DataTable(tableName) { Locale = CultureInfo.InvariantCulture };
-        table.Columns.AddRange([.. columns.Select(column => new DataColumn(column.Name, column.Type))]);
-        foreach (var row in rows)
-            table.Rows.Add(row);
-        return table;
-    }
 }

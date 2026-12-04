@@ -1,10 +1,5 @@
 namespace RecDiffy.Fix;
 
-// A message's fields as a tree: the fields at one level, and the repeating groups that start there.
-internal sealed record FixNode(IReadOnlyList<FixField> Fields, IReadOnlyList<FixGroup> Groups);
-
-internal sealed record FixGroup(int CountTag, IReadOnlyList<FixNode> Entries);
-
 internal static class FixTree
 {
     public static FixNode Parse(IReadOnlyList<FixField> fields) => Level(fields, 0, null).Node;

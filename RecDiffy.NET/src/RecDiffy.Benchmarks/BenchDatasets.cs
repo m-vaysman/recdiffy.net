@@ -2,31 +2,6 @@ using System.Globalization;
 
 namespace RecDiffy.Benchmarks;
 
-// Issue #64. Each shape is a seeded input together with the outcome it was built to give.
-public enum BenchShape
-{
-    ExactPairs,
-    Unmatched,
-    SmallAllocations,
-    SplittableBlocks,
-    OversizedComponents,
-    DisjointTargets,
-    WildcardHeavy,
-    RepeatedIdentity,
-}
-
-// Scheme and Reference are the TradeRef identifier. Both are null when the row has none.
-public sealed record BenchTrade(string Id, Side Side, string Instrument, decimal Quantity, decimal Price, decimal NetCash, string? Scheme, string? Reference);
-
-// Matches counts committed groups. Every other field counts rows.
-public sealed record BenchOutcome(int Matches, int MatchedRows, int AmbiguousRows, int BlockedRows, int ExhaustedRows, int LeftOnlyRows, int RightOnlyRows)
-{
-    public static BenchOutcome Empty { get; } = new(0, 0, 0, 0, 0, 0, 0);
-}
-
-// Rows is half the total row count. Width is the number of targets that share one block.
-public sealed record BenchDataset(BenchShape Shape, int Rows, int Width, IReadOnlyList<BenchTrade> Left, IReadOnlyList<BenchTrade> Right, BenchOutcome Expected);
-
 // The many side is the left side. A group target is one right row, and its allocations are left rows on the same block key.
 // Allocation quantities sit in [1,000, 2,000), so a target, the sum of two or more of them, never equals one allocation.
 public static class BenchDatasets

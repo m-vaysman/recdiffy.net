@@ -4,16 +4,6 @@ using RecDiffy;
 using Sylvan.Data.Csv;
 using Sylvan.Data.Excel;
 
-// What the broker says we traded. One CSV line per confirmation.
-public sealed record BrokerConfirm(
-    string ConfirmId, string? TradeRef, DateOnly TradeDate, string Isin, string Side,
-    decimal Quantity, decimal Price, decimal NetAmount);
-
-// What our order management system booked. One Excel row per trade.
-public sealed record BlotterTrade(
-    string TradeId, DateTime ExecutedOn, string Isin, string BuySell,
-    long Qty, decimal AvgPrice, decimal NetConsideration);
-
 public static class Finance
 {
     public static void Run(string folder)

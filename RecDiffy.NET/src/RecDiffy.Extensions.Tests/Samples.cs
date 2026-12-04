@@ -1,25 +1,5 @@
 namespace RecDiffy.Extensions.Tests;
 
-public sealed record OmsFill(string ClOrdId, string ExecId, string Ticker, string Isin, DateOnly TradeDate, string Side, int Qty, decimal Price, decimal Fees)
-{
-    public decimal Cash => Side == "BUY" ? (Qty * Price) + Fees : (Qty * Price) - Fees;
-}
-
-public sealed record BrokerConfirm(string ConfirmRef, string Ticker, string Isin, DateOnly TradeDate, string Side, int Qty, decimal Price, decimal Fees)
-{
-    public decimal Cash => Side == "BUY" ? (Qty * Price) + Fees : (Qty * Price) - Fees;
-}
-
-public sealed record IborPosition(string Fund, string Ticker, string Isin, int Qty, decimal Price)
-{
-    public decimal MarketValue => Qty * Price;
-}
-
-public sealed record AborLot(string Fund, string Isin, string LotId, int Qty, decimal Price)
-{
-    public decimal MarketValue => Qty * Price;
-}
-
 internal static class Samples
 {
     private static readonly DateOnly Day = new(2026, 11, 13);

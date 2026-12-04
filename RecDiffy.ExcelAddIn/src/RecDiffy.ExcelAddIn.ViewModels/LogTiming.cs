@@ -1,7 +1,5 @@
 namespace RecDiffy.ExcelAddIn.ViewModels;
 
-public readonly record struct LogLine(LogSeverity Severity, string Message);
-
 internal sealed class LogTiming
 {
     private readonly IAddInLog _log;

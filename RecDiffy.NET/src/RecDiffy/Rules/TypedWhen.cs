@@ -3,18 +3,6 @@ using System.Globalization;
 
 namespace RecDiffy.Rules;
 
-internal enum WhenOperator
-{
-    None,
-    Is,
-    IsNot,
-    IsOneOf,
-}
-
-// One operand of a condition or route as the compiler fixed it. A number operand holds its value. A text operand holds its
-// text, and, when the subject is a Date field and the text is an ISO date, that date. Nothing is parsed again for a row.
-internal readonly record struct TypedOperand(string Text, decimal? Number, DateOnly? Date);
-
 // A condition of a profile of format version 2, with what it reads decided at compile: the declared field, or the source
 // column. A field is compared as its typed value and a column as its trimmed text. Source is a field when the profile
 // declares one by the name, so a field that holds nothing is unknown, whatever a column of the same name holds.

@@ -2,8 +2,6 @@ using System.Data;
 
 namespace RecDiffy.Extensions.Tests;
 
-public sealed record PipeRow(string A, string B, int Qty, decimal Value);
-
 public sealed class ScreenExtensionsTests
 {
     private static RecResult<PipeRow, PipeRow> PipeRun()

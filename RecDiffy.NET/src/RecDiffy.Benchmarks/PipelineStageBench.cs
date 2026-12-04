@@ -4,16 +4,6 @@ using RecDiffy.Rules;
 
 namespace RecDiffy.Benchmarks;
 
-public enum PipelineStage
-{
-    Normalize,
-    Consolidate,
-    Packages,
-    Match,
-    Diff,
-    Build,
-}
-
 // #377 P2: one class, one dataset shape, one input per stage, so the per-stage costs are comparable at the same size.
 // Every stage runs its real internal entry point; only the work before it happens in setup, outside the measurement.
 [MemoryDiagnoser]

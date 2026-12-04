@@ -2,45 +2,6 @@ using RecDiffy.ThirteenF;
 
 namespace RecDiffy.ThirteenFDemo.Demo;
 
-public enum DeltaKind
-{
-    None,
-    Flat,
-    Up,
-    Down,
-}
-
-public sealed record DeltaDisplay(string Text, DeltaKind Kind)
-{
-    public string CssClass => Kind switch
-    {
-        DeltaKind.Up => "delta-up",
-        DeltaKind.Down => "delta-down",
-        DeltaKind.Flat => "delta-flat",
-        _ => "delta-none",
-    };
-}
-
-public sealed record DefaultFilingSelection(
-    int PriorYear,
-    IReadOnlyList<FilingRef> PriorFilings,
-    FilingRef? Prior,
-    int CurrentYear,
-    IReadOnlyList<FilingRef> CurrentFilings,
-    FilingRef? Current);
-
-public sealed record PageWindow(
-    int Page,
-    int PageSize,
-    int TotalRows,
-    int TotalPages,
-    int FirstRow,
-    int LastRow)
-{
-    public bool HasPrevious => Page > 1;
-    public bool HasNext => Page < TotalPages;
-}
-
 public static class HoldingsPresentation
 {
     public static IReadOnlyList<int> SupportedPageSizes { get; } = [25, 50, 100];

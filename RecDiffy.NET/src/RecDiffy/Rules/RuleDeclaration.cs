@@ -2,38 +2,6 @@ using System.Collections.Immutable;
 
 namespace RecDiffy;
 
-/// <summary>How a rule call can write one argument: as text or a number, as a list, or as an object.</summary>
-internal enum ArgumentKind
-{
-    Scalar,
-    List,
-    Map,
-}
-
-/// <summary>What the value of a rule argument names.</summary>
-internal enum ReadTarget
-{
-    /// <summary>A source column of the side's file.</summary>
-    Column,
-
-    /// <summary>A declared field.</summary>
-    Field,
-
-    /// <summary>The source column of that name when the side lists one, and otherwise the declared field of that name.</summary>
-    ColumnElseField,
-}
-
-/// <summary>A rule argument whose value names what the rule reads.</summary>
-/// <param name="Name">The argument's name in the rule call. A list argument names one read for each item.</param>
-/// <param name="Target">What the argument's value names.</param>
-/// <param name="Default">The name the rule reads when the call leaves the argument out. Null when the rule then reads nothing for it.</param>
-/// <param name="OnlyWith">The argument the call must also give for this one to be read. Null when it is read whenever it has a name.</param>
-internal sealed record SourceArgument(string Name, ReadTarget Target, string? Default = null, string? OnlyWith = null)
-{
-    /// <summary>True when the rule reads the argument's value as text. In format version 2 such an argument may not name a Decimal or a Date field, whose display text is not stable.</summary>
-    public bool ReadAsText { get; init; }
-}
-
 /// <summary>
 /// What a registered rule states about itself, so that a format version 2 profile can be checked against it: the arguments
 /// it reads, each with the JSON kind it reads, and whether it rewrites the value its target field already holds. A rule that
@@ -91,19 +59,4 @@ internal sealed record RuleDeclaration(IReadOnlyDictionary<string, ArgumentKind>
 
     private RuleDeclaration Reading(ReadTarget target, string[] names) =>
         names.Aggregate(this, (declaration, name) => declaration.Reading(new SourceArgument(name, target)));
-}
-
-internal static class CoreRuleDeclarations
-{
-    // The arguments each core rule reads, as its registration in RuleRegistry.CreateCore and its class read them.
-    // Every core rule reads its from out of the row's source cells and nowhere else, so from names a source column.
-    public static RuleRegistry DeclareCoreRules(this RuleRegistry registry) => registry
-        .Declare("decimal.parse", RuleDeclaration.Scalars("from", "to").Column("from").WritingNumber(NumberOrigin.Source))
-        .Declare("decimal.scale", RuleDeclaration.Scalars("from", "to", "factor").Column("from").WritingNumber(NumberOrigin.Source))
-        .Declare("date.parse", RuleDeclaration.Of(["from", "to", "formatBy"], ["formats"], []).Column("from").Field("formatBy").AsText("formatBy").Writing(FieldType.Date))
-        .Declare("symbol.map", RuleDeclaration.Of(["from", "to", "passthrough"], [], ["map"]).Column("from").Writing(FieldType.Symbol))
-        .Declare("identifier.map", RuleDeclaration.Scalars("from", "to", "scheme", "scope").Column("from").Writing(FieldType.Identifier))
-        .Declare("text.copy", RuleDeclaration.Scalars("from", "to").Column("from").Writing(FieldType.Text))
-        .Declare("text.regex", RuleDeclaration.Scalars("from", "to", "pattern", "replacement", "ignoreCase", "passthrough", "case").Column("from").Writing(FieldType.Symbol, FieldType.Text))
-        .Declare("required.present", RuleDeclaration.Of([], ["fields"], []).Field("fields"));
 }

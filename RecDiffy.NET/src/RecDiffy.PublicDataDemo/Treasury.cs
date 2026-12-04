@@ -6,25 +6,6 @@ using RecDiffy.Results;
 
 namespace RecDiffy.PublicDataDemo;
 
-/// <summary>One line of the Daily Treasury Statement's public debt transactions, in millions of dollars.</summary>
-public sealed record DtsLine(DateOnly Date, string Type, string Market, string Security, string Description, decimal Amount)
-{
-    /// <summary>Issues add to the debt; redemptions take from it.</summary>
-    public decimal Signed => Type is "Redemptions" ? -Amount : Amount;
-
-    /// <summary>Government Account Series securities are held by government trust funds, which is our mapping to intragovernmental holdings.</summary>
-    public bool Intragovernmental => Security is "Government Account Series";
-}
-
-/// <summary>A day of the Daily Treasury Statement: issues minus redemptions, in total and by our holder mapping, in millions.</summary>
-public sealed record DtsDay(DateOnly Date, int Lines, decimal Net, decimal Intragovernmental, decimal Public);
-
-/// <summary>The change in Debt to the Penny since the previous published day, in total and by holder, in millions.</summary>
-public sealed record DebtChange(DateOnly Date, DateOnly Since, decimal Net, decimal Intragovernmental, decimal Public);
-
-/// <summary>One day of Debt to the Penny, in dollars.</summary>
-internal sealed record DebtDay(DateOnly Date, decimal Total, decimal Intragovernmental, decimal Public);
-
 /// <summary>
 /// US Treasury: each day's change in total public debt outstanding (Debt to the Penny) should equal that day's public debt
 /// issues minus redemptions (the Daily Treasury Statement). The statement rounds each line to the nearest million.

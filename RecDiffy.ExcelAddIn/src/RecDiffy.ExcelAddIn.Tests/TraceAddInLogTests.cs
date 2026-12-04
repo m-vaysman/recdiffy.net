@@ -51,14 +51,3 @@ public sealed class TraceAddInLogTests
         Assert.Equal(new LogEntry(FixedClock.Now, LogSeverity.Information, LogAreas.AddIn, "Plain text."), Assert.Single(book.Snapshot()));
     }
 }
-
-internal sealed class FixedClock : TimeProvider
-{
-    public static readonly DateTimeOffset Now = new(2026, 11, 11, 9, 30, 0, TimeSpan.Zero);
-
-    public static FixedClock Instance { get; } = new();
-
-    public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
-
-    public override DateTimeOffset GetUtcNow() => Now;
-}

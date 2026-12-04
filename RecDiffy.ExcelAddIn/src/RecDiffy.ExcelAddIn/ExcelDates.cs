@@ -2,13 +2,6 @@ using System.Text.RegularExpressions;
 
 namespace RecDiffy.ExcelAddIn;
 
-public enum CellShape
-{
-    Value,
-    Date,
-    Time,
-}
-
 public static partial class ExcelDates
 {
     private const double SecondsPerDay = 86_400;

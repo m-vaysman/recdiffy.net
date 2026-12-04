@@ -4,35 +4,6 @@ using RecDiffy.ExcelAddIn.ViewModels;
 
 namespace RecDiffy.ExcelAddIn.ViewModels.Tests;
 
-internal sealed class FakeOutput(Func<ResultSheet, IProgress<WriteProgress>, CancellationToken, Task<WriteOutcome>> write) : IResultOutput
-{
-    public List<ResultSheet> Sheets { get; } = [];
-
-    public static FakeOutput Writing() =>
-        new((sheet, _, _) => Task.FromResult<WriteOutcome>(new WriteOutcome.Completed("Book2", [sheet.Name], sheet.Results)));
-
-    public static FakeOutput Returning(WriteOutcome outcome) => new((_, _, _) => Task.FromResult(outcome));
-
-    public Task<WriteOutcome> WriteAsync(ResultSheet sheet, IProgress<WriteProgress> progress, CancellationToken cancellationToken)
-    {
-        Sheets.Add(sheet);
-        return write(sheet, progress, cancellationToken);
-    }
-}
-
-internal sealed class FakeSettingsStore(AddInSettings loaded, string? saveProblem = null) : ISettingsStore
-{
-    public List<AddInSettings> Saved { get; } = [];
-
-    public AddInSettings Load() => loaded;
-
-    public string? Save(AddInSettings settings)
-    {
-        Saved.Add(settings);
-        return saveProblem;
-    }
-}
-
 internal static class ResultSheetFixtures
 {
     public static readonly DateTimeOffset ReadAt = new(2026, 11, 9, 17, 30, 0, TimeSpan.FromHours(1));

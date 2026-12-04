@@ -16,5 +16,3 @@ internal sealed record MatchWorkspace(
     // served by the table: its indexes compose their keys afresh.
     public MatchKeys.Table Keys { get; init; } = MatchKeys.Table.Empty;
 }
-
-internal sealed record ActiveItem(int Index, Side Side, ConsolidatedRow Row);

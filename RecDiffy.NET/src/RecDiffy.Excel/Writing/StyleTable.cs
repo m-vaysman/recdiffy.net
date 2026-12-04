@@ -6,8 +6,6 @@ using CellStyle = RecDiffy.Excel.Model.CellStyle;
 
 namespace RecDiffy.Excel.Writing;
 
-internal sealed record FontKey(bool Bold, bool Italic, bool Strike, bool Underline, string Color, double Size);
-
 internal sealed class StyleTable
 {
     private const string FontName = "Arial";

@@ -6,8 +6,6 @@ using DocumentFormat.OpenXml.Spreadsheet;
 
 namespace RecDiffy.IO.Tests;
 
-internal sealed record Sheet(string Name, IReadOnlyList<object?[]> Rows, int FirstRow = 1, bool Hidden = false);
-
 // Writes the small CSV and xlsx files the tests read. The xlsx writer is OpenXml, independent of the Sylvan reader
 // under test: strings are inline, numbers are numbers, and a DateOnly is a date serial with a date number format.
 internal static class TestFiles

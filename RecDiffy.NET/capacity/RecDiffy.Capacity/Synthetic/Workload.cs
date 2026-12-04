@@ -2,27 +2,6 @@ using System.Globalization;
 
 namespace RecDiffy.Capacity;
 
-internal sealed record RawTrade(
-    string TradeId,
-    string Counterparty,
-    string Instrument,
-    string TradeDate,
-    string Side,
-    string Currency,
-    string Quantity,
-    string Price,
-    string NetCash);
-
-internal enum UnitKind
-{
-    Exact,
-    Break,
-    LeftOnly,
-    RightOnly,
-}
-
-internal sealed record ExpectedOutcome(int Matched, int Exact, int Break, int LeftOnly, int RightOnly);
-
 internal sealed class Workload
 {
     private const string Buy = "BUY";
