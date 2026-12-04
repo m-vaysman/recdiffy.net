@@ -3,9 +3,6 @@ using RecDiffy.Results;
 
 namespace RecDiffy.RulePacks.Trading;
 
-// Does the arithmetic of net cash close? The engine's gate has already asked whether the profile accepted every input, so this
-// class reads no value from one side alone, treats no unknown as zero, and never prices an empty asset class. A blank the
-// source states on both sides is zero on both. Anything else it cannot read leaves net cash unexplained.
 internal sealed class AcceptedTermsNetCashAttribution : IAttribution
 {
     private static readonly string[] NetCashRoots = ["Quantity", "Price", "Accrued", "Fees"];
@@ -16,8 +13,6 @@ internal sealed class AcceptedTermsNetCashAttribution : IAttribution
 
     public AttributionStage Stage => AttributionStage.Finished;
 
-    // The asset class must be the same on both sides and one the formula prices: Bond per 100, Equity, Forward, Swap or
-    // Corporate per unit. Any other value, and an empty one, leaves net cash unexplained, as does a step past the decimal range.
     public bool Explains(RowContext left, RowContext right, FieldDeclaration field, decimal delta, MidpointMode midpoint)
     {
         if (left.IsNull(field.Name) || right.IsNull(field.Name) || SharedAsset(left, right) is not { } asset)
@@ -33,8 +28,6 @@ internal sealed class AcceptedTermsNetCashAttribution : IAttribution
         return expected is { } value && Rounding.Round(value, 2, midpoint) == Rounding.Round(delta, 2, midpoint);
     }
 
-    // A root that is not a step is not compared, and the gate has already seen that it does not differ. A root that did not
-    // move contributes nothing. When no root has moved, the explained net is still a Break.
     public FieldOutcome Outcome(RootOutcomes roots) =>
         NetCashRoots.Select(field => roots.Moved(field) ? roots.Of(field) : FieldOutcome.Exact).ToArray() switch
         {
@@ -43,10 +36,8 @@ internal sealed class AcceptedTermsNetCashAttribution : IAttribution
             _ => FieldOutcome.Break,
         };
 
-    // The moved roots in the fixed root order, so the field declaration order cannot reorder AttributedTo (#218).
     public ImmutableArray<string> AttributedTo(RootOutcomes roots) => [.. NetCashRoots.Where(roots.Moved)];
 
-    // The two sides of a term: each a value, or a blank the source states, which adds nothing. A side that is unknown is no term.
     private static (decimal Left, decimal Right)? Term(RowContext left, RowContext right, string field) =>
         (Amount(left, field), Amount(right, field)) switch
         {
@@ -69,8 +60,6 @@ internal sealed class AcceptedTermsNetCashAttribution : IAttribution
             _ => null,
         };
 
-    // SELL, REC_FIXED and REC make the fee negative. A side the sources state blank on both rows has no sign to give, which only
-    // matters when the fees differ.
     private static int? FeeSign(RowContext left, RowContext right, bool feesMatch) =>
         (left.Display("Side"), right.Display("Side")) switch
         {
@@ -79,7 +68,6 @@ internal sealed class AcceptedTermsNetCashAttribution : IAttribution
             _ => null,
         };
 
-    // Bonds divide quantity times price by 100. A product past the decimal range is null.
     private static decimal? Principal(decimal quantity, decimal price, string asset, MidpointMode midpoint) =>
         CheckedDecimal.Multiply(quantity, price) switch
         {

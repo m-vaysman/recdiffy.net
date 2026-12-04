@@ -3,12 +3,6 @@ using RecDiffy.Rules;
 
 namespace RecDiffy.RulePacks.Trading;
 
-// quantity.absolute. Writes the absolute value of a quantity, fitted to the field's scale with SourceNumberTarget (product issue 73): rounded
-// in format version 1, refused when a non-zero digit lies beyond the scale in format version 2. What the rule reads is decided
-// when the profile compiles. A format version 2 profile reads a listed source column from the source and nothing else: a
-// blank or an unreadable cell is blank or unreadable, and the field of the same name does not stand in for it. A name that is
-// only a field is read as that field, which a rule wrote earlier. Format version 1 keeps its reading: the column, and the
-// field of that name when the column is blank or unreadable.
 internal sealed class SourceAbsoluteQuantityRule(string from, ReadSource? read, NumberFormatInfo format, SourceNumberTarget target) : INormalizationRule
 {
     public string RuleId => "quantity.absolute";
@@ -54,7 +48,6 @@ internal sealed class SourceAbsoluteQuantityRule(string from, ReadSource? read, 
         };
     }
 
-    // The field holds a number that was fitted to its own scale when it was written. It is fitted again to this field's.
     private RowContext FromField(RowContext row) =>
         DecimalCells.Of(row, from) switch
         {

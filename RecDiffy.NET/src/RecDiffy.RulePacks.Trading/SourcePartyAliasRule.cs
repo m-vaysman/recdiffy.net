@@ -2,11 +2,6 @@ using RecDiffy.Rules;
 
 namespace RecDiffy.RulePacks.Trading;
 
-// party.resolveAlias. Looks the name up in the reference data and writes the party it names, when the counterparty is still
-// empty (product issue 73), so it can follow party.resolveLei on the same field as a fallback. What from reads is decided when
-// the profile compiles: a format version 2 profile reads a listed source column from the source and nothing else, and a name
-// that is only a field as the field. A name that is not established writes the party as unknown, and a counterparty that is
-// unknown, because its LEI was not established, is not filled. Format version 1 keeps its reading and fills any empty counterparty.
 internal sealed class SourcePartyAliasRule(string from, string to, ReadSource? read) : INormalizationRule
 {
     public string RuleId => "party.resolveAlias";

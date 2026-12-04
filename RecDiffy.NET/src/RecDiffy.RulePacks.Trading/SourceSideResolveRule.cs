@@ -3,16 +3,8 @@ using RecDiffy.Rules;
 
 namespace RecDiffy.RulePacks.Trading;
 
-// What a format version 2 profile says side.resolve's code, quantity and perspective arguments name on one side.
 internal sealed record SideReadings(ReadSource Code, ReadSource Quantity, ReadSource Perspective);
 
-// side.resolve. Decides the side from the direction code, the sign of the quantity and the asset class, and flips it when the
-// perspective is the one named by invertWhen (product issue 73). What each argument reads is decided when the profile
-// compiles: a format version 2 profile reads a listed source column from the source and nothing else, so a blank cell is blank,
-// an unreadable one is diagnosed, and the field of the same name does not stand in. A name that is only a field is read as the
-// field. An input that is not established, a field that holds nothing the source stated or a column the row lacks, is never
-// read as an answer: when the side depends on it, Side is written as unknown. Format version 1 keeps its reading: the field's
-// display text, then the source cell, and a quantity from the cell, then an earlier number, then zero.
 internal sealed class SourceSideResolveRule(
     string codeName,
     string quantityName,
