@@ -4,8 +4,8 @@ using static RecDiffy.Tests.SemanticsGroupAHarness;
 
 namespace RecDiffy.Tests;
 
-// A3. A formula has a domain: net cash is priced per 100 for Bond, per unit for Equity, Forward, Swap and Corporate or when the
-// asset class is absent, and it is not explained for any other asset class.
+// A3. A formula has a domain: net cash is priced per 100 for Bond, per unit for Equity, Forward, Swap and Corporate, and it is not
+// explained for any other asset class or when the asset class is empty (issue 73).
 public class SemanticsGroupA3Tests
 {
     private static string QuantityToleranceProfile() => Profile(TradeProfileFields, TradeSide, "\"Quantity\": { \"tolerance\": { \"absolute\": 1 } }, " + NetCashDiff);
@@ -50,14 +50,14 @@ public class SemanticsGroupA3Tests
     }
 
     [Fact]
-    public void No_asset_class_on_either_side_is_priced_per_unit()
+    public void No_asset_class_on_either_side_is_not_priced_per_unit()
     {
         var result = Run(
             QuantityToleranceProfile(),
             TradeColumns + "\nL1,T1,BUY,,100,10.00,0.00,0.00,1000.00",
             TradeColumns + "\nR1,T1,BUY,,101,10.00,0.00,0.00,1010.00");
 
-        Assert.Equal(FieldOutcome.WithinTolerance, OutcomeOf(result, "NetCash"));
+        Assert.Equal(FieldOutcome.Break, OutcomeOf(result, "NetCash"));
     }
 
     [Fact]
@@ -65,6 +65,6 @@ public class SemanticsGroupA3Tests
     {
         var registry = TradingRulePack.AddTo(RuleRegistry.CreateCore());
 
-        Assert.IsType<DomainNetCashAttribution>(registry.Attributions.Find("trading.netCash"));
+        Assert.IsType<AcceptedTermsNetCashAttribution>(registry.Attributions.Find("trading.netCash"));
     }
 }

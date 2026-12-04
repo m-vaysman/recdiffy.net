@@ -704,8 +704,10 @@ public class GeneratedProfileOracleSweepTests
                     note: noteBlocksDateTol ? "STRICT" : "  "));
 
                 var settleOutcome = noteBlocksDateTol ? FieldOutcome.Break : FieldOutcome.WithinTolerance;
-                var cashOutcome = cashUnexplainedBreak ? FieldOutcome.Break : FieldOutcome.WithinTolerance;
-                IReadOnlyList<string> cashAttr = spec.UseNetCashAttribution && !cashUnexplainedBreak ? ["Price"] : [];
+                // The street side cannot infer the fee of a Corporate trade, so it is unknown there, and trading.netCash does not explain a difference whose input is unknown (issue 73).
+                var feeUnknown = spec.UseNetCashAttribution;
+                var cashOutcome = cashUnexplainedBreak || feeUnknown ? FieldOutcome.Break : FieldOutcome.WithinTolerance;
+                IReadOnlyList<string> cashAttr = spec.UseNetCashAttribution && !cashUnexplainedBreak && !feeUnknown ? ["Price"] : [];
                 var overallOutcome = settleOutcome is FieldOutcome.Break || cashOutcome is FieldOutcome.Break
                     ? FieldOutcome.Break
                     : FieldOutcome.WithinTolerance;

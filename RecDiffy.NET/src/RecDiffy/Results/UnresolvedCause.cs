@@ -14,4 +14,7 @@ public enum UnresolvedCause
 
     /// <summary>The two values differ, and a tolerance would cover the gap, but the condition that grants the tolerance reads a value that is not known.</summary>
     ToleranceUnknown,
+
+    /// <summary>The two values differ, and an attribution might explain the gap, but an input of its arithmetic is not known: a value, or a blank the source states, is missing on a side, so the explanation can be neither accepted nor refused. Format version 2 only.</summary>
+    AttributionInputUnknown,
 }

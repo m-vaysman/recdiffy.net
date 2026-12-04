@@ -89,6 +89,7 @@ A `ManyToOne` or `OneToMany` entry compares one combined row against the single 
 The trading pack registers attributions that explain one field's difference by another's. For example, `trading.netCash` checks whether a net cash difference follows from the quantity, price, accrued and fee differences.
 
 - **An explained field takes its roots' outcome.** If the quantity breaks and net cash moves only because of it, net cash is a `Break` too.
+- **An explanation needs every input accepted.** If an input differs and the profile did not accept the difference, the field keeps its measured outcome. If an input is unknown, format version 2 gives `Unresolved` with the cause `AttributionInputUnknown`, and format version 1 keeps the measured outcome. See [Attributions](PROFILES.md#attributions).
 - **`FieldDiff.AttributedTo`** names the root fields, so a report can show the root break once and the consequences beside it.
 
 ## Missing isn't zero
@@ -103,7 +104,7 @@ A value that isn't there stays unknown all the way through.
 
 When one side is null, `FieldDiff.Delta` is zero. Check `FieldDiff.Left.IsNull` and `FieldDiff.Right.IsNull` before you read the delta, and never total deltas across such rows.
 
-One formula is the exception. When `trading.netCash` checks whether the roots explain net cash, it reads a missing quantity, price, accrued or fee as 0. That affects only the explanation. Each of those fields still compares as above.
+The attributions follow the same rule. When `trading.netCash` checks whether the roots explain net cash, a blank that the source states counts as nothing added, and a value that is unknown is never read as 0: the explanation is unavailable, and in format version 2 the field is `Unresolved`. Each of those fields still compares as above.
 
 ## Ambiguity
 

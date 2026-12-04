@@ -58,6 +58,10 @@ internal static partial class FieldDiffer
         _ => UnresolvedCause.None,
     };
 
+    // A field measured as a difference and left unresolved when the attribution's gate was closed is unresolved because an input is unknown.
+    private static UnresolvedCause CauseOf(FieldScore score, FieldOutcome outcome) =>
+        outcome is FieldOutcome.Unresolved && score.Outcome is not FieldOutcome.Unresolved ? UnresolvedCause.AttributionInputUnknown : CauseOf(score.Basis);
+
     // The gap a tolerance allows, whatever its condition says. The condition is read three-valued, by Gap.
     private static bool Allows(DiffStep step, decimal scaledLeft, decimal scaledRight, decimal delta)
     {

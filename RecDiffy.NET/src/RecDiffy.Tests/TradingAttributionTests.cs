@@ -9,7 +9,9 @@ public class TradingAttributionTests
     private const decimal Huge = 79_228_162_514_264_337_593_543_950_335m;
 
     private static readonly RuleRegistry Trading = TradingRulePack.AddTo(RuleRegistry.CreateCore());
-    private static readonly IAttribution NetCash = Trading.Attributions.Find("trading.netCash")!;
+#pragma warning disable CS0618 // DomainNetCashAttribution is replaced by AcceptedTermsNetCashAttribution (issue 73). These tests keep checking the type they were written for.
+    private static readonly IAttribution NetCash = new DomainNetCashAttribution();
+#pragma warning restore CS0618
     private static readonly IAttribution ProRata = Trading.Attributions.Find("trading.proRataToQuantity")!;
     private static readonly FieldDeclaration Accrued = new("Accrued", FieldType.Decimal, FieldRole.Economic, 2);
     private static readonly FieldDeclaration Cash = new("NetCash", FieldType.Decimal, FieldRole.Economic, 2);

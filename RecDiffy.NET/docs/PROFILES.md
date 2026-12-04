@@ -403,7 +403,7 @@ How the comparison works, rounding first and then the inclusive bound, is in [RE
 
 ## Attributions
 
-An attribution explains one field's difference by the differences in its root fields. Attributions are registered by name, as rules are. The trading pack registers two in `TradingRulePack.AddTo`: [NetCashAttribution.cs](../src/RecDiffy.RulePacks.Trading/NetCashAttribution.cs) and [ProRataToQuantityAttribution.cs](../src/RecDiffy.RulePacks.Trading/ProRataToQuantityAttribution.cs). `RuleRegistry.CreateCore()` registers none. Attributions moved out of the engine and behind these names in [#235](https://github.com/m-vaysman/recdiffy.net/issues/235).
+An attribution explains one field's difference by the differences in its root fields. Attributions are registered by name, as rules are. The trading pack registers two in `TradingRulePack.AddTo`: [AcceptedTermsNetCashAttribution.cs](../src/RecDiffy.RulePacks.Trading/AcceptedTermsNetCashAttribution.cs) and [ProRataToQuantityAttribution.cs](../src/RecDiffy.RulePacks.Trading/ProRataToQuantityAttribution.cs). `RuleRegistry.CreateCore()` registers none. Attributions moved out of the engine and behind these names in [#235](https://github.com/m-vaysman/recdiffy.net/issues/235).
 
 Name an attribution in `tolerance.attributed`, or in `attributed` beside a numeric tolerance. Compile checks every name, in either place:
 
@@ -413,15 +413,21 @@ Name an attribution in `tolerance.attributed`, or in `attributed` beside a numer
 | Name | Required roots | Explains the difference when | Outcome when explained |
 |---|---|---|---|
 | `trading.proRataToQuantity` | `Quantity` | The right value equals the left value times the right `Quantity` over the left `Quantity`, at the field's scale. A left quantity of 0 never explains. | The outcome of `Quantity`. |
-| `trading.netCash` | `Quantity`, `Price` | The difference, at 2 decimal places, equals the change in principal plus the change in `Accrued` plus the change in `Fees`. Principal is `Quantity` times `Price`, divided by 100 when `AssetClass` is `Bond`. The fee change is negated when `Side` is `SELL`, `REC_FIXED` or `REC`. | The worst outcome among `Quantity`, `Price`, `Accrued` and `Fees`. If none moved, `Break`. |
+| `trading.netCash` | `Quantity`, `Price` | Every input is accepted (below), and the difference, at 2 decimal places, equals the change in principal plus the change in `Accrued` plus the change in `Fees`. Principal is `Quantity` times `Price`, divided by 100 when `AssetClass` is `Bond`, and by 1 for `Equity`, `Forward`, `Swap` and `Corporate`. The fee change is negated when `Side` is `SELL`, `REC_FIXED` or `REC`. | The worst outcome among the inputs that moved. If none moved, `Break`. |
 
 - **When the formula doesn't explain the difference,** the field keeps its own outcome. A numeric tolerance beside `attributed` still applies.
 - **`FieldDiff.AttributedTo`** lists the roots: `Quantity` for pro rata, and the roots that moved, in the order above, for net cash.
-- **A missing root value counts as 0** in the net cash formula.
-- **A root that isn't a compared field counts as a `Break`.** Net cash reads the outcome of all four roots, but compile requires only `Quantity` and `Price`. So unless `Accrued` and `Fees` are also declared with the role `Key` or `Economic`, an explained net cash difference is still a `Break`.
+- **An explanation is accepted only when every term of its arithmetic was accepted by the profile.** The engine decides this once, for every attribution that declares its inputs (`AttributionInputs`, in the compiled plan), and no attribution repeats it. The terms are the numeric fields the formula adds up. The selectors are the fields that choose the formula, such as `AssetClass` and `Side`. Net cash declares `Quantity`, `Price`, `Accrued` and `Fees` as terms, and `AssetClass` and `Side` as selectors. Pro rata declares `Quantity`. For each input, in this order:
+  - **An input that is a `Break` keeps the `Break`.** The field keeps its measured outcome, and a root break is never explained away.
+  - **An input that differs and that the profile did not accept ends the explanation.** That covers a field left out of the comparison (for example by `applicableWhen`) whose two values differ, and a selector that differs between the sides. An input the profile accepted (`Exact`, or `WithinTolerance` by its own tolerance) does not.
+  - **An unknown input leaves the explanation unavailable.** A value that no rule wrote, that could not be read, or that a rule erased is unknown, and an unknown is never read as 0 and never taken from one side alone. In format version 2 the field is `Unresolved` with the cause `AttributionInputUnknown`, and `Delta` still holds the measured difference. Version 1 has no `Unresolved` outcome, so the field keeps its measured outcome.
+  - **A blank that the source states is a value of nothing.** A term blank on both sides, or blank on one side and `0` on the other when the profile did not compare it, adds nothing. A compared term that is blank on one side and `0` on the other is a `Break` of its own.
+  - **A selector is compared as text, on both sides.** An empty `AssetClass`, or one the formula does not price (anything but `Bond`, `Equity`, `Forward`, `Swap` or `Corporate`), leaves net cash unexplained: no asset class is priced per unit by default.
+  - **An input the profile does not declare** is not part of the reconciliation, so both sides read as a blank in it. A profile that declares no `Fees` explains net cash only when the declared terms close the arithmetic by themselves.
+  - **An attribution that declares no inputs** is held to its required roots, as before: each must be a compared field.
 - **Order doesn't matter.** Every field is measured first. Pro rata is settled from those measurements, and net cash last, so a root with its own attribution counts with the outcome that attribution gives it.
 
-Tests: [AttributedDiffTests.cs](../src/RecDiffy.Tests/AttributedDiffTests.cs), [AttributionCompileTests.cs](../src/RecDiffy.Tests/AttributionCompileTests.cs), [TradingAttributionTests.cs](../src/RecDiffy.Tests/TradingAttributionTests.cs), and `Attributes_a_partial_fill_to_quantity` in [DiffTests.cs](../src/RecDiffy.Tests/DiffTests.cs).
+Tests: [Issue73AttributionContractTests.cs](../src/RecDiffy.Tests/Issue73AttributionContractTests.cs), [Issue73AttributionTermsTests.cs](../src/RecDiffy.Tests/Issue73AttributionTermsTests.cs), [AttributedDiffTests.cs](../src/RecDiffy.Tests/AttributedDiffTests.cs), [AttributionCompileTests.cs](../src/RecDiffy.Tests/AttributionCompileTests.cs), [TradingAttributionTests.cs](../src/RecDiffy.Tests/TradingAttributionTests.cs), and `Attributes_a_partial_fill_to_quantity` in [DiffTests.cs](../src/RecDiffy.Tests/DiffTests.cs).
 
 ## `limits`: search limits
 

@@ -82,7 +82,7 @@ public class Issue73RuleDeclarationTests
     [Fact]
     public void Declaring_inputs_keeps_the_registered_attribution_and_needs_one()
     {
-        Assert.IsType<DomainNetCashAttribution>(Registry.Attributions.Find("trading.netCash"));
+        Assert.IsType<AcceptedTermsNetCashAttribution>(Registry.Attributions.Find("trading.netCash"));
         Assert.IsType<ProRataToQuantityAttribution>(Registry.Attributions.Find("trading.proRataToQuantity"));
         Assert.Throws<ArgumentException>(() => RuleRegistry.CreateCore().DeclareAttributionInputs("trading.netCash", AttributionInputs.Of(["Quantity"], [])));
     }
