@@ -92,6 +92,7 @@ internal static class RunPipeline
         activity?.SetTag("profile.hash", profile.Hash);
         cancellation.ThrowIfCancellationRequested();
         RecDiffyInstrumentation.RowsRead.Add(left.Count + right.Count);
+        DeclaredColumnCheck.Require(profile, left, right);
         var normalized = Intake.Normalize(profile, left, right, reference);
         cancellation.ThrowIfCancellationRequested();
         var consolidatedLeft = Consolidate(profile, "left", normalized.Left);
