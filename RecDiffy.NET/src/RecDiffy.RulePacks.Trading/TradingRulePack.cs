@@ -19,7 +19,7 @@ public static class TradingRulePack
             .Register("cash.toPerspective", RulePhase.Derive, ["to", "perspective", "invertWhen"], (call, _, _) =>
                 new CashToPerspectiveRule(call.Strings["to"], call.Strings["perspective"], call.Strings["invertWhen"]))
             .DeclareTradingRules()
-            .RegisterAttribution(new DomainNetCashAttribution())
+            .RegisterAttribution(new AcceptedTermsNetCashAttribution())
             .RegisterAttribution(new ProRataToQuantityAttribution())
             .DeclareTradingAttributionInputs();
     }

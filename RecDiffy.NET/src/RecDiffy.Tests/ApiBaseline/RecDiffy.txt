@@ -1081,6 +1081,7 @@ RecDiffy.Results.ToleranceId :: method public void Deconstruct(out string Value)
 RecDiffy.Results.ToleranceId :: property public string Value { get; init; }
 RecDiffy.Results.ToleranceId :: type public readonly struct implements System.IEquatable<RecDiffy.Results.ToleranceId>
 RecDiffy.Results.UnresolvedCause :: enum value ApplicabilityUnknown = 2
+RecDiffy.Results.UnresolvedCause :: enum value AttributionInputUnknown = 4
 RecDiffy.Results.UnresolvedCause :: enum value EmptyValue = 1
 RecDiffy.Results.UnresolvedCause :: enum value None = 0
 RecDiffy.Results.UnresolvedCause :: enum value ToleranceUnknown = 3

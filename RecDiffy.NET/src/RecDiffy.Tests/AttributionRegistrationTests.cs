@@ -7,8 +7,8 @@ public class AttributionRegistrationTests
     private static readonly RuleRegistry Trading = TradingRulePack.AddTo(RuleRegistry.CreateCore());
 
     [Fact]
-    public void The_trading_pack_registers_trading_netCash_to_DomainNetCashAttribution() =>
-        Assert.IsType<DomainNetCashAttribution>(Trading.Attributions.Find("trading.netCash"));
+    public void The_trading_pack_registers_trading_netCash_to_AcceptedTermsNetCashAttribution() =>
+        Assert.IsType<AcceptedTermsNetCashAttribution>(Trading.Attributions.Find("trading.netCash"));
 
     [Fact]
     public void The_trading_pack_registers_trading_proRataToQuantity_to_ProRataToQuantityAttribution() =>
@@ -32,15 +32,19 @@ public class AttributionRegistrationTests
     {
         var core = RuleRegistry.CreateCore();
 
+#pragma warning disable CS0618 // DomainNetCashAttribution is replaced by AcceptedTermsNetCashAttribution (issue 73). This test keeps checking registration with the type it was written for.
         var extended = core.RegisterAttribution(new DomainNetCashAttribution());
 
         Assert.Null(core.Attributions.Find("trading.netCash"));
         Assert.IsType<DomainNetCashAttribution>(extended.Attributions.Find("trading.netCash"));
+#pragma warning restore CS0618
     }
 
     [Fact]
     public void A_name_cannot_be_registered_twice() =>
+#pragma warning disable CS0618 // DomainNetCashAttribution is replaced by AcceptedTermsNetCashAttribution (issue 73). This test keeps checking registration with the type it was written for.
         Assert.Throws<ArgumentException>(() => Trading.RegisterAttribution(new DomainNetCashAttribution()));
+#pragma warning restore CS0618
 
     [Fact]
     public void A_null_attribution_is_rejected() =>

@@ -44,16 +44,19 @@ internal sealed class DiffPlan
         Evidenced = evidenced,
         Steps = [.. fields
             .Where(field => field.Role is FieldRole.Key or FieldRole.Economic)
-            .Select(field => Step(field, path, attributions, evidenced ? (fields, reads) : null))],
+            .Select(field => Step(field, fields, path, attributions, evidenced ? (fields, reads) : null))],
     };
 
-    private static DiffStep Step(FieldDeclaration field, PathDeclaration path, AttributionRegistry attributions, (IReadOnlyList<FieldDeclaration> Fields, PathReads? Reads)? typing)
+    private static DiffStep Step(FieldDeclaration field, IReadOnlyList<FieldDeclaration> declaredFields, PathDeclaration path, AttributionRegistry attributions, (IReadOnlyList<FieldDeclaration> Fields, PathReads? Reads)? typing)
     {
         var declared = path.Diff?.Fields.TryGetValue(field.Name, out var diff) == true ? diff : null;
         var attribution = declared?.Attributed ?? declared?.Tolerance.Attributed;
         var compared = typing?.Reads?.Compared.GetValueOrDefault(field.Name);
+        var inputs = attributions.InputsOf(attribution);
         return new DiffStep(field, declared?.Tolerance, attribution, attributions.Find(attribution), declared?.ApplicableWhen, Combine: declared?.Combine)
         {
+            Inputs = inputs,
+            Undeclared = inputs is null ? [] : [.. inputs.Inputs.Where(input => declaredFields.All(declared => !string.Equals(declared.Name, input.Field, StringComparison.Ordinal)))],
             ApplicableTyped = typing is { } applicable ? compared?.ApplicableTyped ?? Typed(declared?.ApplicableWhen, applicable.Fields) : null,
             ToleranceTyped = typing is { } granting ? compared?.ToleranceTyped ?? Typed(declared?.Tolerance.When, granting.Fields) : null,
         };
@@ -69,6 +72,12 @@ internal sealed record DiffStep(FieldDeclaration Field, ToleranceDeclaration? To
     public TypedWhen? ApplicableTyped { get; init; }
 
     public TypedWhen? ToleranceTyped { get; init; }
+
+    // What the attribution named for this field reads, as it declares. Null when it declares none, or there is no attribution.
+    public AttributionInputs? Inputs { get; init; }
+
+    // The inputs the profile does not declare as fields. They are not part of the reconciliation, and the attribution reads them as blank.
+    public ImmutableArray<AttributionInput> Undeclared { get; init; } = [];
 }
 
 // What comparing one pair found: the differences, the compared fields that are not plain agreements, and how many fields were measured.
@@ -215,7 +224,7 @@ internal static partial class FieldDiffer
                 new AttributionId(step.Attribution ?? ""),
                 Roots(step, score, new RootOutcomes(plan.Steps, outcomes), plan, left, right))
             {
-                Cause = CauseOf(score.Basis),
+                Cause = CauseOf(score, outcomes[index]),
             });
         }
 
@@ -247,13 +256,18 @@ internal static partial class FieldDiffer
             ? score.Outcome
             : step.Formula switch
             {
-                { } attribution when roots.AllCompared(attribution.Roots) && attribution.Explains(left, right, step.Field, score.Number, plan.Midpoint) => attribution.Outcome(roots),
+                { } attribution => AttributionGate.Of(step, roots, left, right, score.Number, plan.Midpoint, plan.Evidenced) switch
+                {
+                    AttributionVerdict.Explained => attribution.Outcome(roots),
+                    AttributionVerdict.Unresolved when score.Outcome is FieldOutcome.Break => FieldOutcome.Unresolved,
+                    _ => score.Outcome,
+                },
                 _ => score.Outcome,
             };
 
     private static ImmutableArray<string> Roots(DiffStep step, FieldScore score, RootOutcomes outcomes, DiffPlan plan, RowContext left, RowContext right) => step.Formula switch
     {
-        { } attribution when outcomes.AllCompared(attribution.Roots) && attribution.Explains(left, right, step.Field, score.Number, plan.Midpoint) => attribution.AttributedTo(outcomes),
+        { } attribution when AttributionGate.Of(step, outcomes, left, right, score.Number, plan.Midpoint, plan.Evidenced) is AttributionVerdict.Explained => attribution.AttributedTo(outcomes),
         _ => [],
     };
 
