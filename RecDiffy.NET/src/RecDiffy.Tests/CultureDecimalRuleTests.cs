@@ -8,7 +8,7 @@ public class CultureDecimalRuleTests
 {
     [Fact]
     public void Decimal_parse_is_registered_to_the_culture_rule() =>
-        Assert.IsType<CultureDecimalRule>(Rule("en-US"));
+        Assert.IsType<SourceDecimalRule>(Rule("en-US"));
 
     [Theory]
     [InlineData("", "1,234.5", "1234.5")]

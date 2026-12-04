@@ -2,6 +2,8 @@ using System.Globalization;
 
 namespace RecDiffy.Rules;
 
+// Replaced by SourceDecimalRule (product issue 73): it rounds a source number past the field's scale and nothing refuses it. Nothing selects it.
+[Obsolete("Replaced by SourceDecimalRule: rounds a source number past the field's scale without a word. See product issue 73.")]
 internal sealed class CultureDecimalRule(string from, string to, int scale, MidpointMode midpoint, NumberFormatInfo format) : INormalizationRule
 {
     public string RuleId => "decimal.parse";

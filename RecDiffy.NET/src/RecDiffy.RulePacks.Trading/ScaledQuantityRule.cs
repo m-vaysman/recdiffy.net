@@ -5,7 +5,11 @@ namespace RecDiffy.RulePacks.Trading;
 
 // Reads the raw quantity exactly as decimal.parse reads a number (the side's culture, no float or double), and writes
 // its absolute value rounded to the field's scale with the profile midpoint, so the key sees the value the diff compares (#170).
+// Replaced by SourceAbsoluteQuantityRule (product issue 73): it rounds past the scale and replaces a blank or unreadable column with the field of that name. Nothing selects it.
+#pragma warning disable MA0182
+[Obsolete("Replaced by SourceAbsoluteQuantityRule: rounds past the field's scale and replaces a blank or unreadable column with the field of that name. See product issue 73.")]
 internal sealed class ScaledQuantityRule(string from, string to, NumberFormatInfo format, int scale, MidpointMode midpoint) : INormalizationRule
+#pragma warning restore MA0182
 {
     public string RuleId => "quantity.absolute";
 

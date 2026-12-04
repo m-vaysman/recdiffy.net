@@ -14,11 +14,8 @@ public sealed record RuleRegistry
 
     public static RuleRegistry CreateCore() =>
         new RuleRegistry()
-            .RegisterWithSettings("decimal.parse", RulePhase.Parse, ["from", "to"], (call, schema, settings) =>
-                settings.RefuseBeyondScale
-                    ? new ExactScaleDecimalRule(call.Strings["from"], call.Strings["to"], schema.Scale(call.Strings["to"]), settings.Midpoint, settings.Culture.NumberFormat)
-                    : new CultureDecimalRule(call.Strings["from"], call.Strings["to"], schema.Scale(call.Strings["to"]), settings.Midpoint, settings.Culture.NumberFormat))
-            .RegisterWithSettings("decimal.scale", RulePhase.Parse, FactorDecimalRule.Required, FactorDecimalRule.Create)
+            .RegisterWithSettings("decimal.parse", RulePhase.Parse, ["from", "to"], SourceDecimalRule.Parse)
+            .RegisterWithSettings("decimal.scale", RulePhase.Parse, SourceDecimalRule.ScaleRequired, SourceDecimalRule.Scale)
             .RegisterWithSettings("date.parse", RulePhase.Parse, ["from", "to"], (call, _, settings) =>
                 new PartyFormatDateRule(
                     call.Strings["from"],
