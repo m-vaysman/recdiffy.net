@@ -11,6 +11,12 @@ public class Issue73OpenGateTests
 {
     private static readonly Regex Reason = new(@"\bNeverWritten\b", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(5));
 
+    // A cast of the reason to a number, and a comparison of the reason or a call on it.
+    private static readonly Regex Decides = new(
+        @"\(\s*(?:byte|sbyte|short|ushort|int|uint|long|ulong|EmptyReason)\s*\)|EmptyReasonOf\([^()]*\)\s*(?:is\b|==|!=|<|>|\.)",
+        RegexOptions.ExplicitCapture,
+        TimeSpan.FromSeconds(5));
+
     private static readonly string[] MayName =
     [
         "RecDiffy/Model/Types.cs",
@@ -43,6 +49,21 @@ public class Issue73OpenGateTests
 
         Assert.Equal(Deciders.Length, files.Length);
         Assert.All(files, file => Assert.Contains("SourceInputs.Open(", file.Text, StringComparison.Ordinal));
+    }
+
+    // A rule can decide from the reason without naming it, by comparing it with a number. In the two files that fill or default,
+    // the reason is read only to be passed on, so it is never cast to a number, compared, or asked a question.
+    [Fact]
+    public void The_deciding_rules_read_the_reason_only_to_pass_it_on()
+    {
+        var files = Sources().Where(file => Deciders.Contains(file.Relative, StringComparer.Ordinal)).ToArray();
+
+        var decided = files
+            .SelectMany(file => Decides.Matches(file.Text).Select(match => file.Relative + ": " + match.Value))
+            .ToArray();
+
+        Assert.Equal(Deciders.Length, files.Length);
+        Assert.Empty(decided);
     }
 
     [Fact]
