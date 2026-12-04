@@ -49,7 +49,7 @@ internal static class ProfilePlanBuilder
             compiled.When,
             [.. rule.Writes.Select(field => field.Name)],
             [.. rule.Reads.Select(field => field.Name)],
-            Shipped(rule) ? KnownNames.Of(SourceColumnCheck.ColumnReferences(call).Select(reference => reference.Column).Distinct(StringComparer.Ordinal)) : KnownNames.Unknown,
+            ColumnsRead(rule, call, reads),
             call)
         {
             ConditionRead = reads?.Condition?.Read.Plan,
@@ -58,6 +58,20 @@ internal static class ProfilePlanBuilder
             WritesNumber = reads?.WritesNumber,
         };
     }
+
+    // A profile of format version 2 lists the source columns its resolved reads name, and the condition when that names a column.
+    // A name that is only a declared field is a field there, and no column of the same name is listed.
+    private static KnownNames ColumnsRead(INormalizationRule rule, RuleCall call, RuleReads? reads) =>
+        (Shipped(rule), reads) switch
+        {
+            (false, _) => KnownNames.Unknown,
+            (true, { Reads: { } resolved }) => KnownNames.Of(
+                resolved.Select(read => read.Read).Concat(reads.Condition is { } condition ? [condition.Read] : [])
+                    .Where(read => read.Source is ReadSource.Column)
+                    .Select(read => read.Name)
+                    .Distinct(StringComparer.Ordinal)),
+            _ => KnownNames.Of(SourceColumnCheck.ColumnReferences(call).Select(reference => reference.Column).Distinct(StringComparer.Ordinal)),
+        };
 
     private static bool Shipped(INormalizationRule rule) =>
         ShippedAssemblies.Contains(rule.GetType().Assembly.GetName().Name, StringComparer.Ordinal);
