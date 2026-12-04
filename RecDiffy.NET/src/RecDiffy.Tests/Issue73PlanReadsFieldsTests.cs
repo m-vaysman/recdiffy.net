@@ -45,7 +45,7 @@ public class Issue73PlanReadsFieldsTests
     {
         var rule = Of(2, "quantity.absolute", Call("quantity.absolute", "\"from\": \"Signed\", \"to\": \"Quantity\""));
 
-        Assert.Contains("Signed", rule.ReadsFields);
+        Assert.Contains("Signed", rule.ReadsFields, StringComparer.Ordinal);
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public class Issue73PlanReadsFieldsTests
     {
         var rule = Of(2, "quantity.absolute", Call("quantity.absolute", "\"from\": \"Qty\", \"to\": \"Quantity\""));
 
-        Assert.DoesNotContain("Qty", rule.ReadsFields);
+        Assert.DoesNotContain("Qty", rule.ReadsFields, StringComparer.Ordinal);
         Assert.Equal(["Qty"], rule.ReadsColumns.Names);
     }
 
@@ -65,7 +65,7 @@ public class Issue73PlanReadsFieldsTests
             "side.resolve",
             Call("side.resolve", "\"code\": \"Code\", \"quantity\": \"Qty\", \"invertWhen\": \"x\", \"perspective\": \"Persp\", \"asset\": \"AssetClass\""));
 
-        Assert.Equal(["AssetClass", "Code", "Persp"], rule.ReadsFields.Order(StringComparer.Ordinal));
+        Assert.Equal(["AssetClass", "Code", "Persp"], rule.ReadsFields.Order(StringComparer.Ordinal), StringComparer.Ordinal);
         Assert.Equal(rule.ReadsFields.Count, rule.ReadsFields.Distinct(StringComparer.Ordinal).Count());
     }
 
@@ -74,7 +74,7 @@ public class Issue73PlanReadsFieldsTests
     {
         var rule = Of(2, "cash.toPerspective", Call("cash.toPerspective", "\"to\": \"NetCash\", \"perspective\": \"Persp\", \"invertWhen\": \"x\""));
 
-        Assert.Equal(["NetCash", "Persp"], rule.ReadsFields.Order(StringComparer.Ordinal));
+        Assert.Equal(["NetCash", "Persp"], rule.ReadsFields.Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public class Issue73PlanReadsFieldsTests
     {
         var rule = Of(2, "party.resolveLei", [.. Identify, Call("party.resolveLei", "\"from\": \"LeiF\", \"to\": \"Counterparty\"")], []);
 
-        Assert.Equal(["LeiF"], rule.ReadsFields);
+        Assert.Equal(["LeiF"], rule.ReadsFields, StringComparer.Ordinal);
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class Issue73PlanReadsFieldsTests
         {
             var named = rule.Reads!.Where(read => read.Read.Source is ReadSource.Field).Select(read => read.Read.Name);
 
-            Assert.All(named, name => Assert.Contains(name, rule.ReadsFields));
+            Assert.All(named, name => Assert.Contains(name, rule.ReadsFields, StringComparer.Ordinal));
             Assert.Equal(rule.ReadsFields.Count, rule.ReadsFields.Distinct(StringComparer.Ordinal).Count());
         }
     }
@@ -104,7 +104,7 @@ public class Issue73PlanReadsFieldsTests
     {
         var rule = Of(1, "cash.toPerspective", Call("cash.toPerspective", "\"to\": \"NetCash\", \"perspective\": \"Persp\", \"invertWhen\": \"x\""));
 
-        Assert.Equal(["NetCash"], rule.ReadsFields);
+        Assert.Equal(["NetCash"], rule.ReadsFields, StringComparer.Ordinal);
         Assert.Null(rule.Reads);
     }
 }
