@@ -2,6 +2,8 @@ using RecDiffy.Rules;
 
 namespace RecDiffy.RulePacks.Trading;
 
+// Replaced by SourcePartyLookup (product issue 73): reads the field before the column and reads an input that is not established as a blank. Nothing selects it.
+[Obsolete("Replaced by SourcePartyLookup: reads the field before the column and reads an input that is not established as a blank. See product issue 73.")]
 internal static class PartyLookup
 {
     public static RowContext Lei(RowContext row, string from, string to, string ruleId)
@@ -32,6 +34,8 @@ internal static class PartyLookup
     }
 }
 
+// Replaced by SourcePartyLeiRule (product issue 73): reads the field before the column and reads an input that is not established as a blank. Nothing selects it.
+[Obsolete("Replaced by SourcePartyLeiRule: reads the field before the column and reads an input that is not established as a blank. See product issue 73.")]
 internal sealed class PartyLeiRule(string from, string to) : INormalizationRule
 {
     public string RuleId => "party.resolveLei";

@@ -17,7 +17,7 @@ public class InvariantTextRuleTests
         Assert.IsType<InvariantIdentifierMapRule>(rules.Build("identifier.map", Strings(("from", "Id"), ("to", "Id"), ("scheme", "Id"))));
         Assert.IsType<InvariantSymbolMapRule>(rules.Build("symbol.map", Strings(("from", "Code"), ("to", "Code"))));
         Assert.IsType<InvariantTextCopyRule>(rules.Build("text.copy", Strings(("from", "Note"), ("to", "Note"))));
-        Assert.IsType<CultureSideResolveRule>(rules.Build("side.resolve", Strings(("code", "Dir"), ("quantity", "Qty"))));
+        Assert.IsType<SourceSideResolveRule>(rules.Build("side.resolve", Strings(("code", "Dir"), ("quantity", "Qty"))));
     }
 
     [Theory]

@@ -8,16 +8,14 @@ public static class TradingRulePack
     {
         ArgumentNullException.ThrowIfNull(registry);
         return registry
-            .Register("party.resolveLei", RulePhase.Identify, ["from", "to"], (call, _, _) => new PartyLeiRule(call.Strings["from"], call.Strings["to"]))
-            .Register("party.resolveAlias", RulePhase.Identify, ["from", "to"], (call, _, _) => new FallbackPartyAliasRule(call.Strings["from"], call.Strings["to"]))
-            .RegisterWithSettings("side.resolve", RulePhase.Derive, ["code", "quantity"], (call, _, settings) =>
-                new CultureSideResolveRule(call.Strings["code"], call.Strings["quantity"], call.Strings.GetValueOrDefault("invertWhen"), call.Strings.GetValueOrDefault("perspective") ?? "Reporting_Perspective", call.Strings.GetValueOrDefault("asset") ?? "AssetClass", settings.Culture.NumberFormat))
+            .RegisterWithSettings("party.resolveLei", RulePhase.Identify, ["from", "to"], SourcePartyLeiRule.Create)
+            .RegisterWithSettings("party.resolveAlias", RulePhase.Identify, ["from", "to"], SourcePartyAliasRule.Create)
+            .RegisterWithSettings("side.resolve", RulePhase.Derive, ["code", "quantity"], SourceSideResolveRule.Create)
             .RegisterWithSettings("quantity.absolute", RulePhase.Derive, ["from", "to"], SourceAbsoluteQuantityRule.Create)
             .RegisterWithSettings("price.from32nds", RulePhase.Parse, ["from", "to"], SourceFrom32ndsRule.Create)
             .Register("price.dirtyToClean", RulePhase.Derive, ["to"], (call, schema, midpoint) => new DirtyToCleanRule(call.Strings["to"], schema.Scale(call.Strings["to"]), midpoint))
             .Register("fees.inferFromNet", RulePhase.Derive, ["to"], (call, schema, midpoint) => new InferFeesFromNetRule(call.Strings["to"], schema.Scale(call.Strings["to"]), midpoint, SignedCash(call)))
-            .Register("cash.toPerspective", RulePhase.Derive, ["to", "perspective", "invertWhen"], (call, _, _) =>
-                new CashToPerspectiveRule(call.Strings["to"], call.Strings["perspective"], call.Strings["invertWhen"]))
+            .RegisterWithSettings("cash.toPerspective", RulePhase.Derive, ["to", "perspective", "invertWhen"], SourceCashToPerspectiveRule.Create)
             .DeclareTradingRules()
             .RegisterAttribution(new AcceptedTermsNetCashAttribution())
             .RegisterAttribution(new ProRataToQuantityAttribution())
