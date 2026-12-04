@@ -157,7 +157,7 @@ internal static class ReadResolver
             .Select(field => field.Name)
             .Where(name => arguments.Any(argument => argument.Read is { Source: ReadSource.Field } && argument.Read.Name == name) is false)
             .Select(name => Read(name == target ? "to" : null, Field(name, scope.Schema) ?? new ResolvedRead(ReadSource.Field, name, null), written));
-        ProfileError[] errors = [.. operandErrors, .. resolved.Select(entry => Refusal(compiled, entry.Name, entry.Read, position, scope, written)).OfType<ProfileError>()];
+        ProfileError[] errors = [.. operandErrors, .. resolved.Select(entry => Refusal(compiled, entry.Name, entry.Read, position, scope, written)).OfType<ProfileError>(), .. StrictWrittenTypes.Errors(position, rule, declaration, scope.Schema)];
         return (new RuleReads(condition, [.. arguments, .. always], WritesType(declaration, rule, scope.Schema), declaration.Number) { Typed = typed }, errors);
     }
 
