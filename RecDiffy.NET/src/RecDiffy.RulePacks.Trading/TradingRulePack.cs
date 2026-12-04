@@ -14,7 +14,7 @@ public static class TradingRulePack
             .RegisterWithSettings("quantity.absolute", RulePhase.Derive, ["from", "to"], SourceAbsoluteQuantityRule.Create)
             .RegisterWithSettings("price.from32nds", RulePhase.Parse, ["from", "to"], SourceFrom32ndsRule.Create)
             .Register("price.dirtyToClean", RulePhase.Derive, ["to"], (call, schema, midpoint) => new DirtyToCleanRule(call.Strings["to"], schema.Scale(call.Strings["to"]), midpoint))
-            .Register("fees.inferFromNet", RulePhase.Derive, ["to"], (call, schema, midpoint) => new InferFeesFromNetRule(call.Strings["to"], schema.Scale(call.Strings["to"]), midpoint, SignedCash(call)))
+            .RegisterWithSettings("fees.inferFromNet", RulePhase.Derive, ["to"], (call, schema, settings) => new EstablishedFeesFromNetRule(call.Strings["to"], schema.Scale(call.Strings["to"]), settings.Midpoint, SignedCash(call), settings.Columns is not null))
             .RegisterWithSettings("cash.toPerspective", RulePhase.Derive, ["to", "perspective", "invertWhen"], SourceCashToPerspectiveRule.Create)
             .DeclareTradingRules()
             .RegisterAttribution(new AcceptedTermsNetCashAttribution())

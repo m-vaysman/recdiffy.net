@@ -9,6 +9,8 @@ namespace RecDiffy.RulePacks.Trading;
 // a BUY pays out, so its cash is negative and the BUY formula is read with the sign reversed). Accrued does not apply to an
 // equity or a forward (§7.5), so a blank one counts as zero there; for any other asset class a blank accrued leaves the fee
 // null, as does any other missing input. A missing input does not quarantine the row.
+// Replaced by EstablishedFeesFromNetRule (product issue 73): reads an accrued that no rule could establish as zero on an Equity or a Forward, and infers a fee from it.
+[Obsolete("Replaced by EstablishedFeesFromNetRule: reads an accrued that no rule could establish as zero on an Equity or a Forward, and infers a fee from it. See product issue 73.")]
 internal sealed class InferFeesFromNetRule(string to, int scale, MidpointMode midpoint, bool signedCash) : INormalizationRule
 {
     public string RuleId => "fees.inferFromNet";
