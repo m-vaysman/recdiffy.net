@@ -208,12 +208,13 @@ public class Issue73AttributionContractTests
         return OutcomeOf(SemanticsGroupAHarness.Run(profile, leftTable, rightTable), "NetCash");
     }
 
+    // Format version 1 keeps the release's reading: a fee the profile does not declare is not a compared term, so net cash stays a Break (D15).
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    public void A_profile_that_declares_no_side_and_no_fees_still_explains_a_price_inside_its_tolerance(int version) =>
+    [InlineData(1, FieldOutcome.Break)]
+    [InlineData(2, FieldOutcome.WithinTolerance)]
+    public void A_profile_that_declares_no_side_and_no_fees_still_explains_a_price_inside_its_tolerance(int version, FieldOutcome expected) =>
         Assert.Equal(
-            FieldOutcome.WithinTolerance,
+            expected,
             RunWithout(version, ["Side", "Fees"], PriceWithinOneCent + ", " + Net, "L1,T1,BUY,Equity,100,10.00,0.00,0.00,1000.00", "R1,T1,BUY,Equity,100,10.01,0.00,0.00,1001.00"));
 
     [Theory]

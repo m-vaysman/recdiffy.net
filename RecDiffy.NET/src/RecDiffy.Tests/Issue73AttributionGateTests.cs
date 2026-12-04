@@ -82,11 +82,12 @@ public class Issue73AttributionGateTests
     public void A_term_the_profile_did_not_compare_must_be_the_same_on_both_sides(int version) =>
         Assert.Equal(FieldOutcome.Break, NetOutcome(version, GrossSkipped, new("L1", "1000", "990", "Bond"), new("R1", "1001", "995", "Bond")));
 
+    // Format version 1 keeps the release's reading: a root that is not compared leaves the explanation unavailable (D15).
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    public void A_term_the_profile_did_not_compare_may_differ_in_spelling_only(int version) =>
-        Assert.Equal(FieldOutcome.WithinTolerance, NetOutcome(version, GrossSkipped, new("L1", "1000", "990", "Bond"), new("R1", "1000.00", "995", "Bond")));
+    [InlineData(1, FieldOutcome.Break)]
+    [InlineData(2, FieldOutcome.WithinTolerance)]
+    public void A_term_the_profile_did_not_compare_may_differ_in_spelling_only(int version, FieldOutcome expected) =>
+        Assert.Equal(expected, NetOutcome(version, GrossSkipped, new("L1", "1000", "990", "Bond"), new("R1", "1000.00", "995", "Bond")));
 
     [Theory]
     [InlineData(1)]
