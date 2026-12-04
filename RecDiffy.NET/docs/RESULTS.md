@@ -120,6 +120,8 @@ When one side is null, `FieldDiff.Delta` is zero. Check `FieldDiff.Left.IsNull` 
 
 The attributions follow the same rule. When `trading.netCash` checks whether the roots explain net cash, a blank that the source states counts as nothing added, and a value that is unknown is never read as 0: the explanation is unavailable, and in format version 2 the field is `Unresolved`. Each of those fields still compares as above.
 
+When two rules write an empty value to one field of a row, format version 2 keeps the less favourable reason, whichever rule ran first: a blank the source states is the most favourable, and any unknown beats it. Format version 1 keeps the reason of the first write, as it always did.
+
 ## Ambiguity
 
 An entry is `Ambiguous` when a pass found more than one way to match its rows and had no rule to choose. RecDiffy doesn't guess.

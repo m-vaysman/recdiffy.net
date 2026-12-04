@@ -41,6 +41,10 @@ public sealed record RowContext
     // Set only while a rule runs whose source column is in neither the raw cells nor the canonical values.
     internal bool ReadsAbsentColumn { get; init; }
 
+    // Set by intake for a profile of format version 2: two empty writes to one field keep the less favourable reason. Otherwise the
+    // first reason stays, as it always did.
+    internal bool KeepsLessFavourableReason { get; init; }
+
     public ReferenceDataSet Reference { get; init; } = ReferenceDataSet.Empty;
 
     internal InstrumentMaster Instruments { get; init; } = InstrumentMaster.Empty;
@@ -72,11 +76,12 @@ public sealed record RowContext
 
     // Intake's path (#395). The source built these cells for this one row and kept no reference to them, so they are
     // kept as they are, behind a read-only view, and not copied into a second dictionary as Create copies a caller's.
-    internal static RowContext CreateOwned(string rowKey, Side side, IReadOnlyDictionary<string, object?> cells, ReferenceDataSet reference) =>
+    internal static RowContext CreateOwned(string rowKey, Side side, IReadOnlyDictionary<string, object?> cells, ReferenceDataSet reference, bool keepsLessFavourableReason = false) =>
         new()
         {
             RowKey = rowKey,
             Side = side,
+            KeepsLessFavourableReason = keepsLessFavourableReason,
             Raw = new OwnedCells(cells),
             Pool = InternPool.Empty,
             Reference = reference,
@@ -102,7 +107,9 @@ public sealed record RowContext
     public RowContext Write(string field, CanonicalCell cell, string ruleId, string? raw, string? canonical) =>
         this with
         {
-            Values = EmptyReasonPrecedence.Place(Values, field, Classified(field, cell, raw)),
+            Values = KeepsLessFavourableReason
+                ? EmptyReasonPrecedence.Place(Values, field, Classified(field, cell, raw))
+                : Values.SetItem(field, Classified(field, cell, raw)),
             Traces = Traces.Add(new TraceStep(ruleId, field, raw, canonical)),
         };
 
