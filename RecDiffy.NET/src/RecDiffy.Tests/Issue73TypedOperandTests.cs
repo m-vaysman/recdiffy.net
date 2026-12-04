@@ -425,6 +425,10 @@ public class Issue73TypedOperandTests
         RowContext.Create("1", Side.Left, new Dictionary<string, object?>(StringComparer.Ordinal) { ["Quantity"] = "never read", ["Desk"] = " house " })
             .Write("Quantity", value is { } number ? CanonicalCell.FromDecimal(number) : CanonicalCell.Null(FieldType.Decimal, EmptyReason.NeverWritten), "test", null, null);
 
+    private static RowContext StatedBlankQuantity() =>
+        RowContext.Create("1", Side.Left, new Dictionary<string, object?>(StringComparer.Ordinal) { ["Quantity"] = "" })
+            .Write("Quantity", CanonicalCell.Null(FieldType.Decimal, EmptyReason.BlankInSource), "test", null, null);
+
     [Theory]
     [InlineData("100.00", true)]
     [InlineData("100.0", true)]
@@ -481,7 +485,8 @@ public class Issue73TypedOperandTests
         Assert.True(TypedWhenTruth.Routes(number, Quantity(100.00m)));
         Assert.False(TypedWhenTruth.Routes(number, Quantity(100.5m)));
         Assert.False(TypedWhenTruth.Routes(number, Quantity(null)));
-        Assert.True(TypedWhenTruth.Routes(empty, Quantity(null)));
+        Assert.False(TypedWhenTruth.Routes(empty, Quantity(null)));
+        Assert.True(TypedWhenTruth.Routes(empty, StatedBlankQuantity()));
         Assert.False(TypedWhenTruth.Routes(empty, Quantity(0m)));
     }
 }
