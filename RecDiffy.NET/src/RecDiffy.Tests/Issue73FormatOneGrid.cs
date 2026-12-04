@@ -575,7 +575,7 @@ internal static class Issue73FormatOneGrid
 
     public sealed record Finding(Case Case, string Field, FieldOutcome Before, FieldOutcome Now, string BeforeTo, string NowTo, decimal Delta);
 
-    // Explained: net cash cases the release explained past the field's own tolerance. Declined: of those, the ones the rule says are no longer explained.
+    // Explained: net cash cases the release explained that the field's own tolerance does not accept. Declined: of those, the ones the rule says are no longer explained.
     // WithoutExampleKind: less favourable fields that carry none of the example kinds, which the rule allows. BrokenLess and BrokenConverse count the offenders of the two directions of the rule.
     public sealed record Report(int Cases, int Refused, int Equal, int Less, int More, int AttributionDiffers, int OtherDiffers, string[] Offenders, Dictionary<string, int> Kinds, Dictionary<string, int> Alone, Finding[] LessFavourable)
     {
