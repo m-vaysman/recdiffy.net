@@ -18,6 +18,6 @@ internal static class TradingRuleDeclarations
         .Declare("quantity.absolute", RuleDeclaration.Scalars("from", "to").ColumnElseField("from").WritingNumber(NumberOrigin.Source))
         .Declare("price.from32nds", RuleDeclaration.Scalars("from", "to").ColumnElseField("from").AsText("from").WritingNumber(NumberOrigin.Source))
         .Declare("price.dirtyToClean", RuleDeclaration.Scalars("to").Rewriting.WritingNumber(NumberOrigin.Derived))
-        .Declare("fees.inferFromNet", RuleDeclaration.Scalars("to", "cash").WritingNumber(NumberOrigin.Derived))
+        .Declare("fees.inferFromNet", RuleDeclaration.Scalars("to", "cash").ReadingTextFields(TradeFields.Side, TradeFields.AssetClass).WritingNumber(NumberOrigin.Derived))
         .Declare("cash.toPerspective", RuleDeclaration.Scalars("to", "perspective", "invertWhen").Rewriting.ColumnElseField("perspective").AsText("perspective").WritingNumber(NumberOrigin.Derived));
 }

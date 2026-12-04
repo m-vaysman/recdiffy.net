@@ -64,6 +64,10 @@ internal static class ReadResolver
 
     private const string TextArgumentOnTypedField = "TextArgumentOnTypedField";
 
+    private const string AttributedOnNonDecimalField = "AttributedOnNonDecimalField";
+
+    private const string AttributionTermNotDecimal = "AttributionTermNotDecimal";
+
     // One side of the profile: its name, the declared fields, and the source columns it lists.
     private sealed record Scope(string Side, FieldSchema Schema, IReadOnlySet<string> Listed);
 
@@ -156,7 +160,7 @@ internal static class ReadResolver
             .Select(field => field.Name)
             .Where(name => arguments.Any(argument => argument.Read is { Source: ReadSource.Field } && argument.Read.Name == name) is false)
             .Select(name => Read(name == target ? "to" : null, Field(name, scope.Schema) ?? new ResolvedRead(ReadSource.Field, name, null), written));
-        ProfileError[] errors = [.. operandErrors, .. resolved.Select(entry => Refusal(compiled, entry.Name, entry.Read, position, scope, written)).OfType<ProfileError>(), .. StrictWrittenTypes.Errors(position, rule, declaration, scope.Schema)];
+        ProfileError[] errors = [.. operandErrors, .. resolved.Select(entry => Refusal(compiled, entry.Name, entry.Read, position, scope, written)).OfType<ProfileError>(), .. StrictWrittenTypes.Errors(position, rule, declaration, scope.Schema), .. FixedTextErrors(position, rule, declaration, scope.Schema)];
         return (new RuleReads(condition, [.. arguments, .. always], WritesType(declaration, rule, scope.Schema), declaration.Number) { Typed = typed }, errors);
     }
 
@@ -198,6 +202,15 @@ internal static class ReadResolver
         };
     }
 
+    private static IEnumerable<ProfileError> FixedTextErrors(string position, INormalizationRule rule, RuleDeclaration declaration, FieldSchema schema) =>
+        declaration.TextFields
+            .Select(name => schema.TryGet(name, out var field) ? field : null)
+            .OfType<FieldDeclaration>()
+            .Where(field => field.Type is FieldType.Decimal or FieldType.Date)
+            .Select(field => new ProfileError(
+                TextArgumentOnTypedField,
+                $"{position}: {rule.RuleId} reads the field '{field.Name}' as text, and '{field.Name}' is a {field.Type} field, whose text is its formatted value, so equal values can read as different text (a Decimal keeps its scale: 1 and 1.00 differ). Declare '{field.Name}' as a Text, Symbol or Identifier field."));
+
     private static FieldType? WritesType(RuleDeclaration declaration, INormalizationRule rule, FieldSchema schema) =>
         declaration.Writes switch
         {
@@ -212,7 +225,7 @@ internal static class ReadResolver
         var route = path.Route is { Rule: "route.byField", Field: { } routed } ? Field(routed, schema) : null;
         var compared = (path.Diff?.Fields ?? ImmutableDictionary<string, FieldDiffDeclaration>.Empty)
             .OrderBy(pair => pair.Key, StringComparer.Ordinal)
-            .Select(pair => (pair.Key, Result: ComparedOf(pair.Value, $"{where}.diff.fields.{pair.Key}", schema, both, attributions)))
+            .Select(pair => (pair.Key, Result: ComparedOf(pair.Key, pair.Value, $"{where}.diff.fields.{pair.Key}", schema, both, attributions)))
             .ToArray();
         ProfileError[] errors = [.. route is null ? [] : StrictOperands.RouteErrors($"{where}.route", route, path.Route), .. compared.SelectMany(pair => pair.Result.Errors)];
         return (
@@ -223,14 +236,16 @@ internal static class ReadResolver
             errors);
     }
 
-    private static (ComparedReads Reads, IReadOnlyList<ProfileError> Errors) ComparedOf(FieldDiffDeclaration diff, string where, FieldSchema schema, IReadOnlySet<string> both, AttributionRegistry attributions)
+    private static (ComparedReads Reads, IReadOnlyList<ProfileError> Errors) ComparedOf(string field, FieldDiffDeclaration diff, string where, FieldSchema schema, IReadOnlySet<string> both, AttributionRegistry attributions)
     {
+        var attribution = diff.Attributed ?? diff.Tolerance.Attributed;
         var applicable = diff.ApplicableWhen is { } applicableWhen ? Subject(applicableWhen.Field, schema, both) : null;
         var tolerance = diff.Tolerance.When is { } toleranceWhen ? Subject(toleranceWhen.Field, schema, both) : null;
         ProfileError[] errors =
         [
             .. applicable is not null && diff.ApplicableWhen is { } applicableClause ? StrictOperands.Errors($"{where}.applicableWhen", applicable, applicableClause) : [],
             .. tolerance is not null && diff.Tolerance.When is { } toleranceClause ? StrictOperands.Errors($"{where}.tolerance.when", tolerance, toleranceClause) : [],
+            .. attribution is { } named ? AttributionErrors(where, field, diff, named, attributions.InputsOf(named), schema) : [],
         ];
         return (
             new ComparedReads(
@@ -244,6 +259,23 @@ internal static class ReadResolver
                 ToleranceTyped = tolerance is not null && diff.Tolerance.When is { } toleranceCondition ? TypedWhen.Of(toleranceCondition, tolerance) : null,
             },
             errors);
+    }
+
+    private static IEnumerable<ProfileError> AttributionErrors(string where, string field, FieldDiffDeclaration diff, string attribution, AttributionInputs? inputs, FieldSchema schema)
+    {
+        var beside = diff.Attributed is not null && schema.TryGet(field, out var compared) && compared.Type is not FieldType.Decimal
+            ? [new ProfileError(AttributedOnNonDecimalField, $"{where}: attribution '{attribution}' is named beside '{field}', which is a {compared.Type} field. An attribution explains a difference in a Decimal field, and a cell that holds anything else reads as 0, so it would accept any difference. Declare '{field}' as a Decimal field, or leave the attribution out.")]
+            : Array.Empty<ProfileError>();
+        var read = (inputs?.Inputs ?? [])
+            .Select(input => (Input: input, Declared: schema.TryGet(input.Field, out var declared) ? declared : null))
+            .Where(entry => entry.Declared is not null);
+        var terms = read
+            .Where(entry => entry.Input.Role is AttributionInputRole.Term && entry.Declared!.Type is not FieldType.Decimal)
+            .Select(entry => new ProfileError(AttributionTermNotDecimal, $"{where}: attribution '{attribution}' adds up '{entry.Input.Field}', which is a {entry.Declared!.Type} field. A term of its arithmetic must be a Decimal field, because a cell that holds anything else reads as 0. Declare '{entry.Input.Field}' as a Decimal field."));
+        var selectors = read
+            .Where(entry => entry.Input.Role is AttributionInputRole.Selector && entry.Declared!.Type is FieldType.Decimal or FieldType.Date)
+            .Select(entry => new ProfileError(TextArgumentOnTypedField, $"{where}: attribution '{attribution}' reads '{entry.Input.Field}' as text to choose its formula, and '{entry.Input.Field}' is a {entry.Declared!.Type} field, whose text is its formatted value, so equal values can read as different text (a Decimal keeps its scale: 1 and 1.00 differ). Declare '{entry.Input.Field}' as a Text, Symbol or Identifier field."));
+        return [.. beside, .. terms, .. selectors];
     }
 
     private static ResolvedRead? Column(string name, IReadOnlySet<string> listed) =>
