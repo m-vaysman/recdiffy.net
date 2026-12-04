@@ -47,7 +47,7 @@ internal static class ProfilePlanBuilder
             rule.Phase,
             compiled.When,
             [.. rule.Writes.Select(field => field.Name)],
-            [.. rule.Reads.Select(field => field.Name)],
+            FieldsRead(rule, reads),
             ColumnsRead(rule, call, reads),
             call)
         {
@@ -57,6 +57,11 @@ internal static class ProfilePlanBuilder
             WritesNumber = reads?.WritesNumber,
         };
     }
+
+    private static IReadOnlyList<string> FieldsRead(INormalizationRule rule, RuleReads? reads) =>
+        reads?.Reads is { } resolved
+            ? [.. rule.Reads.Select(field => field.Name).Concat(resolved.Where(read => read.Read.Source is ReadSource.Field).Select(read => read.Read.Name)).Distinct(StringComparer.Ordinal)]
+            : [.. rule.Reads.Select(field => field.Name)];
 
     private static KnownNames ColumnsRead(INormalizationRule rule, RuleCall call, RuleReads? reads) =>
         (Shipped(rule), reads) switch
