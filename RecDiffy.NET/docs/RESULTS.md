@@ -92,6 +92,20 @@ The trading pack registers attributions that explain one field's difference by a
 - **An explanation needs every input accepted.** If an input differs and the profile did not accept the difference, the field keeps its measured outcome. If an input is unknown, format version 2 gives `Unresolved` with the cause `AttributionInputUnknown`, and format version 1 keeps the measured outcome. See [Attributions](PROFILES.md#attributions).
 - **`FieldDiff.AttributedTo`** names the root fields, so a report can show the root break once and the consequences beside it.
 
+#### Format version 1 results that changed
+
+A profile of format version 1 keeps its plan, its hash and every result, with these exceptions. Each is a case where `trading.netCash` used to explain a net cash difference that the profile had not accepted, and now leaves it a `Break`, because an explanation needs every input accepted and an unknown input is never read as 0.
+
+- **Accrued differs between the sides** (for example 5 and 15), each side exempt by `applicableWhen`, and the fee within tolerance: net cash was `WithinTolerance`, now `Break`.
+- **An equity's accrued is blank on one side and 5.00 on the other**, exempt, and the fee moves: was `WithinTolerance`, now `Break`.
+- **Asset class blank on both sides**, price within tolerance: was `WithinTolerance`, now `Break`, because an empty asset class is never priced.
+- **Asset class Equity on one side and Bond on the other**, price within tolerance: was `WithinTolerance`, now `Break`, because the selector must be the same on both sides.
+- **Side BUY on one side and SELL on the other**, and the fee moves: was `WithinTolerance`, now `Break`.
+- **Side blank on both rows and the fee moves**: was `WithinTolerance`, now `Break`, because no sign can be given to a fee that moved.
+- **A corporate trade whose street fee cannot be inferred**, with `trading.netCash`: was `WithinTolerance`, attributed to Price, now `Break` with no attribution.
+
+No other format version 1 plan, hash, condition, route, source number or empty reason changed.
+
 ## Missing isn't zero
 
 A value that isn't there stays unknown all the way through.
