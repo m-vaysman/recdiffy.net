@@ -50,7 +50,7 @@ internal static class Intake
         copies > 1 ? row.Diagnose("DuplicateRowCollapsed", DiagnosticSeverity.Warning, "duplicates", null, row.RowKey) : row;
 
     private static RowContext Apply(RawRecord row, IReadOnlyList<CompiledRule> rules, string? actionField, ReferenceDataSet reference, bool evidenced) =>
-        rules.Aggregate(Start(row, reference), evidenced
+        rules.Aggregate(Start(row, reference, evidenced), evidenced
             ? (current, rule) => SkipOnCancel(rule, current, actionField) ? current : Gated(rule, current)
             : (current, rule) => SkipOnCancel(rule, current, actionField) || !WhenMatcher.Holds(rule.When, current) ? current : Invoke(rule, current));
 
@@ -77,8 +77,8 @@ internal static class Intake
 
     // Any source name other than "right" is the left side.
     // The row takes the record's cells over without copying them: the source that built them kept no reference (#395).
-    private static RowContext Start(RawRecord row, ReferenceDataSet reference) =>
-        RowContext.CreateOwned(row.Ref.RowKey, row.Ref.Source is "right" ? Side.Right : Side.Left, row.Cells, reference);
+    private static RowContext Start(RawRecord row, ReferenceDataSet reference, bool evidenced) =>
+        RowContext.CreateOwned(row.Ref.RowKey, row.Ref.Source is "right" ? Side.Right : Side.Left, row.Cells, reference, evidenced);
 
     private static RowContext Invoke(CompiledRule rule, RowContext row)
     {

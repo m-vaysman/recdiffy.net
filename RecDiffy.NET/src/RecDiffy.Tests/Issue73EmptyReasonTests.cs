@@ -9,7 +9,7 @@ public class Issue73EmptyReasonTests
 {
     private static readonly Dictionary<string, object?> NoCells = new(StringComparer.Ordinal);
 
-    private static RowContext Row() => RowContext.Create("k", Side.Left, NoCells);
+    private static RowContext Row() => RowContext.Create("k", Side.Left, NoCells) with { KeepsLessFavourableReason = true };
 
     private static RowContext Empty(RowContext row, EmptyReason reason, FieldType type = FieldType.Decimal) =>
         row.Write("F", CanonicalCell.Null(type, reason), "rule", null, null);
