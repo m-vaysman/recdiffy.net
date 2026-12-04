@@ -8,16 +8,22 @@ namespace RecDiffy.Tests;
 // not call the engine's gate, and it knows nothing of the examples the document lists.
 //
 // A format version 1 net cash field that the release explained is a Break with no attribution when the explanation is unavailable and
-// its measured difference is past the field's own tolerance, and is as the release gave it in every other case. The explanation is
-// unavailable unless every input it reads is established and agrees:
+// the field's own tolerance does not accept its measured difference, and is as the release gave it in every other case. "Does not accept"
+// means the field would be a Break if it had no "attributed" beside it: no tolerance, or a tolerance whose own "when" does not hold on the
+// entry, accepts nothing. The explanation is unavailable unless every input it reads is established and agrees:
 //   - Each of Quantity, Price, Accrued and Fees holds, on each row, a number (a decimal that a rule wrote) or a blank the source states.
-//     It does not if the profile declares it with a type other than Decimal and the row holds a value, if no rule wrote it on the row,
-//     if the rule that tried left it empty for any reason (a column the source lacks, a fee fees.inferFromNet could not infer), or
-//     if the profile does not declare it and so reads it as a stated blank, which is established.
-//   - A term the entry does not compare (exempt by applicableWhen, declared Identity, or not declared) has the same amount on both rows.
+//     It holds neither if the profile declares it with a type other than Decimal and the row holds a value, if no rule wrote it on the row,
+//     or if the rule that tried left it empty for any reason (a column the source lacks, a fee fees.inferFromNet could not infer).
+//     A term the profile does not declare is read as a stated blank, which is established.
+//   - A term the entry does not compare (exempt by applicableWhen, declared with a role other than Key or Economic, or not declared) has the same
+//     amount on both rows.
 //   - AssetClass is established on both rows, with the same text, and is one the formula prices: Bond, Equity, Forward, Swap or Corporate.
 //   - Side is established on both rows with the same text, or is a blank the source states on both rows (or is not declared) and the
 //     fee is the same on both rows, because no sign can be given to a fee that moved.
+// "A row" is the row the entry compares, as the result reports it. For an entry of one row against one row it is that row. For an entry that
+// combines several rows on a side it is the combined row: a field the members disagree on is not established, a sum with an empty member after
+// a valued one is not established, and in format version 1 a sum whose first member is blank still reads as a blank the source states, as it
+// always did. This predicate models one row against one row; Issue73FormatOneGroupTests pins the combined row with hand-made trades.
 internal static class Issue73FormatOneRule
 {
     private enum Held
@@ -133,16 +139,26 @@ internal static class Issue73FormatOneRule
         "a side that is blank on both rows and the fee moves",
     ];
 
-    // Whether the net cash difference of the rows is past the tolerance the profile gives the field.
-    public static bool PastItsOwnTolerance(Case grid)
+    // Whether the field's own tolerance accepts a difference of this size on the entry: the tolerance written beside "attributed", and its own "when" holds on both
+    // rows. With none, or when its "when" does not hold (ignoreCondition false), it accepts nothing. A bound is inclusive. The relative bound is a share of the larger of
+    // the two amounts.
+    public static bool Accepts(Case grid, decimal difference, bool ignoreCondition = false)
     {
-        var difference = NetDifference(grid);
-        return grid.Shape.Sibling ? Math.Abs(difference) > SiblingTolerance : difference != 0m;
+        if (grid.Shape.Tolerance is not { } own || (own.Conditional && ignoreCondition is false && grid.Gate is not ("Y", "Y")))
+            return false;
+        var size = Math.Abs(difference);
+        var (left, right) = Nets(grid);
+        var scale = Math.Max(Math.Abs(left ?? 0m), Math.Abs(right ?? 0m));
+        return (own.Absolute is { } absolute && size <= absolute) || (own.Relative is { } relative && scale != 0m && size <= relative * scale);
     }
 
-    // The release explained net cash when it gave WithinTolerance to a difference that is past the tolerance of the field itself.
+    // Whether the net cash difference of the rows is a difference at all, and the field's own tolerance does not accept it: the field would be a Break if it had no "attributed".
+    public static bool NotAcceptedByItsOwnTolerance(Case grid) =>
+        NetDifference(grid) is var difference && difference != 0m && Accepts(grid, difference) is false;
+
+    // The release explained net cash when it gave WithinTolerance to a difference that the tolerance of the field itself does not accept.
     public static bool ExplainedByTheRelease(Case grid, Seen net) =>
-        net.Outcome is FieldOutcome.WithinTolerance && PastItsOwnTolerance(grid);
+        net.Outcome is FieldOutcome.WithinTolerance && NotAcceptedByItsOwnTolerance(grid);
 
     public static bool IsBreakWithNoRoots(Seen net) => net.Outcome is FieldOutcome.Break && net.AttributedTo.Length == 0;
 }

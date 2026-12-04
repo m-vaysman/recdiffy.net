@@ -67,11 +67,35 @@ internal static class Issue73FormatOneGrid
         Reversed,
     }
 
+    // The numeric tolerance written beside "attributed": an absolute bound, a relative bound, or both, and whether a condition on the Gate column limits it.
+    public sealed record Own(decimal? Absolute, decimal? Relative, bool Conditional)
+    {
+        // The tolerance the grid has always given a sibling shape: an absolute bound that has no condition.
+        public static readonly Own Plain = new(SiblingTolerance, null, false);
+
+        public static readonly Own ConditionalAbsolute = new(SiblingTolerance, null, true);
+
+        public static readonly Own RelativeOnly = new(null, 0.0003m, false);
+
+        public static readonly Own AbsoluteOrRelative = new(2m, 0.00005m, false);
+
+        public string Json => "{ "
+            + string.Join(", ", new[] { Absolute is { } absolute ? "\"absolute\": " + absolute.ToInvariant() : "", Relative is { } relative ? "\"relative\": " + relative.ToInvariant() : "", Conditional ? "\"when\": " + GateHolds : "" }.Where(part => part.Length > 0))
+            + " }";
+
+        public string Describe() => (Conditional ? "conditional " : "")
+            + string.Join(" or ", new[] { Absolute is { } absolute ? "absolute " + absolute.ToInvariant() : "", Relative is { } relative ? "relative " + relative.ToInvariant() : "" }.Where(part => part.Length > 0));
+    }
+
     // How a term is declared and compared, and how net cash names its attribution.
     // A friendly shape takes the rows the release can explain: a gate that is open on nearly every row, an asset class it prices, a side it signs, and no offset.
-    public sealed record Shape(Role Quantity, Role Price, Role Accrued, Role Fees, bool Sibling, Selector Asset = Selector.Written, Selector Side = Selector.Written, Order Order = Order.Declared, bool Friendly = false)
+    // A sibling shape writes a numeric tolerance beside "attributed" (Beside, or Own.Plain when none is given). Attributed false leaves "attributed" out: the twin of a shape, to see what the field would be without it.
+    public sealed record Shape(Role Quantity, Role Price, Role Accrued, Role Fees, bool Sibling, Selector Asset = Selector.Written, Selector Side = Selector.Written, Order Order = Order.Declared, bool Friendly = false, Own? Beside = null, bool Attributed = true)
     {
-        public string Describe() => $"quantity {Quantity}, price {Price}, accrued {Accrued}, fees {Fees}, {(Sibling ? "sibling" : "inside")}, asset {Asset}, side {Side}, order {Order}{(Friendly ? ", friendly rows" : "")}";
+        // The tolerance the field has of its own, or none.
+        public Own? Tolerance => Sibling ? Beside ?? Own.Plain : null;
+
+        public string Describe() => $"quantity {Quantity}, price {Price}, accrued {Accrued}, fees {Fees}, {(Tolerance is { } own ? "sibling " + own.Describe() : "inside")}, asset {Asset}, side {Side}, order {Order}{(Friendly ? ", friendly rows" : "")}{(Attributed ? "" : ", no attributed")}";
     }
 
     public sealed record Case(string Key, Shape Shape, (decimal? Left, decimal? Right) Quantity, (decimal? Left, decimal? Right) Price, (decimal? Left, decimal? Right) Accrued, (decimal? Left, decimal? Right) Fees, (string Left, string Right) Asset, (string Left, string Right) Side, decimal Offset, CultureInfo Culture, (string Left, string Right) Gate)
@@ -180,18 +204,23 @@ internal static class Issue73FormatOneGrid
         var terms = names.Select(name => (Name: name, Json: FieldOf(RoleOf(shape, name), name, ScaleOf(name)))).Where(term => term.Json.Length > 0).ToArray();
         var target = proRata ? "Amount" : "NetCash";
         var net = (Name: target, Json: Field(target, "Decimal", "Economic", 2));
-        var selectors = Present([SelectorField(shape.Side, "Side"), SelectorField(shape.Asset, "AssetClass")]);
+        var gated = shape.Tolerance is { Conditional: true };
+        var selectors = Present([SelectorField(shape.Side, "Side"), SelectorField(shape.Asset, "AssetClass"), gated ? Field("Gate", "Symbol", "Identity") : ""]);
         var fields = (string[])[KeyField, .. InOrder(shape.Order, selectors, terms, net)];
         var termRules = names.Select((name, index) => TermRule(RoleOf(shape, name), columns[index], name)).ToArray();
-        var identify = Present([KeyRule, SelectorRule(shape.Side, "Side", "Side"), SelectorRule(shape.Asset, "Kind", "AssetClass"), .. termRules.Select(rule => rule.Identify)]);
+        var identify = Present([KeyRule, SelectorRule(shape.Side, "Side", "Side"), SelectorRule(shape.Asset, "Kind", "AssetClass"), gated ? Symbol("Gate", "Gate") : "", .. termRules.Select(rule => rule.Identify)]);
         var parse = Present([.. termRules.Select(rule => rule.Parse), Number("Net", target)]);
         var derive = proRata || shape.Fees is not Role.Inferred ? [] : (string[])["{ \"rule\": \"fees.inferFromNet\", \"to\": \"Fees\" }"];
         // A rule that reads a column the source does not have is refused when the profile lists the columns, so the profile of such a shape lists none.
         var listed = ReadsAbsentColumn(shape) ? "" : ", \"columns\": [ " + Listed(Columns) + " ]";
         var attribution = proRata ? "trading.proRataToQuantity" : "trading.netCash";
-        var attributed = shape.Sibling
-            ? $"\"{target}\": {{ \"attributed\": \"{attribution}\", \"tolerance\": {{ \"absolute\": {SiblingTolerance.ToInvariant()} }} }}"
-            : $"\"{target}\": {{ \"tolerance\": {{ \"attributed\": \"{attribution}\" }} }}";
+        var attributed = (shape.Tolerance, shape.Attributed) switch
+        {
+            ({ } own, true) => $"\"{target}\": {{ \"attributed\": \"{attribution}\", \"tolerance\": {own.Json} }}",
+            ({ } own, false) => $"\"{target}\": {{ \"tolerance\": {own.Json} }}",
+            (null, true) => $"\"{target}\": {{ \"tolerance\": {{ \"attributed\": \"{attribution}\" }} }}",
+            (null, false) => $"\"{target}\": {{ }}",
+        };
         var diff = string.Concat(names.Select(name => DiffOf(RoleOf(shape, name), name, name is "Price" ? "0.05" : "1"))) + attributed;
         var side = "{ \"identify\": [ " + string.Join(", ", identify) + " ], \"parse\": [ " + string.Join(", ", parse) + " ], \"derive\": [ " + string.Join(", ", derive) + " ] }";
         return "{ \"formatVersion\": 1, \"profileId\": \"issue-73\", \"version\": \"1.0.0\", \"culture\": \"" + culture.Name + "\",\n"
@@ -253,11 +282,16 @@ internal static class Issue73FormatOneGrid
         return decimal.Round(delta, 2, MidpointRounding.ToEven) + grid.Offset;
     }
 
+    private const decimal LeftNet = 10_000m;
+
+    // The amount of the explained field on each row: the net cash the rows state, or the amount a pro rata case states.
+    public static (decimal? Left, decimal? Right) Nets(Case grid) =>
+        grid.Amount is { } amount ? (amount.Left, amount.Right) : (LeftNet, LeftNet + NetDifference(grid));
+
     private static (Row Left, Row Right) Rows(Case grid)
     {
         var culture = grid.Culture;
-        const decimal leftNet = 10_000m;
-        var (netLeft, netRight) = grid.Amount is { } amount ? (amount.Left, amount.Right) : (leftNet, (decimal?)(leftNet + NetDifference(grid)));
+        var (netLeft, netRight) = Nets(grid);
         return (
             new Row("C" + grid.Key, "T" + grid.Key, grid.Side.Left, grid.Side.Left, grid.Asset.Left, grid.Asset.Left, Text(grid.Quantity.Left, culture, "0"), Text(grid.Price.Left, culture), Text(grid.Accrued.Left, culture), Text(grid.Fees.Left, culture), Text(netLeft, culture), grid.Gate.Left),
             new Row("C" + grid.Key, "T" + grid.Key, grid.Side.Right, grid.Side.Right, grid.Asset.Right, grid.Asset.Right, Text(grid.Quantity.Right, culture, "0"), Text(grid.Price.Right, culture), Text(grid.Accrued.Right, culture), Text(grid.Fees.Right, culture), Text(netRight, culture), grid.Gate.Right));
@@ -328,6 +362,14 @@ internal static class Issue73FormatOneGrid
     // A second sample of the same product, run on friendly rows, so that the explanations the release gave and the rule leaves available are numerous too.
     public const int FriendlyShapes = 600;
 
+    // The shapes that give the field a tolerance of its own beside "attributed" that is not the plain absolute one, sampled by a fixed stride from the same product,
+    // on the rows as they come and on friendly rows.
+    public const int ToleranceSampledShapes = 600;
+
+    public const int ToleranceFriendlyShapes = 300;
+
+    private static readonly Own[] OwnTolerances = [Own.ConditionalAbsolute, Own.RelativeOnly, Own.AbsoluteOrRelative];
+
     private static readonly Order[] SampledOrders = [Order.Declared, Order.NetCashFirst, Order.Declared, Order.FeesAfterNetCash, Order.Declared, Order.Reversed];
 
     private static int Coprime(int near, int total)
@@ -338,9 +380,11 @@ internal static class Issue73FormatOneGrid
         return candidate;
     }
 
-    // The shapes of net cash, each with the number of cases it takes. Five families: every term role with the selectors written as before;
+    // The shapes of net cash, each with the number of cases it takes. Seven families: every term role with the selectors written as before;
     // every selector declaration with quantity and price compared; the orders the fields are declared in; each of the newer ways to
-    // declare a term or a selector, one at a time; and a sample of the product of all of them.
+    // declare a term or a selector, one at a time; a sample of the product of all of them, on the rows as they come and on friendly rows;
+    // and the three tolerances beside "attributed" that are not the plain absolute one (an absolute one with a condition of its own, a
+    // relative one, an absolute one or a relative one), as a small product and as two samples of the large one.
     public static IEnumerable<(Shape Shape, int Cases)> NetCashShapes()
     {
         var terms =
@@ -390,12 +434,26 @@ internal static class Issue73FormatOneGrid
         var sampled = Enumerable.Range(0, SampledShapes).Select(step => product[(int)((long)step * stride % product.Length)] with { Order = SampledOrders[step % SampledOrders.Length] });
         var friendlyStride = Coprime((product.Length / SampledShapes) + 2, product.Length);
         var friendly = Enumerable.Range(0, FriendlyShapes).Select(step => product[(int)((((long)step * friendlyStride) + 1) % product.Length)] with { Friendly = true });
+        var tolerant = (
+            from own in OwnTolerances
+            from accrued in new[] { Role.Compared, Role.Exempt, Role.Gated }
+            from fees in new[] { Role.Compared, Role.Exempt, Role.Gated, Role.Inferred }
+            from asset in new[] { Selector.Written, Selector.Undeclared, Selector.Gated }
+            from side in new[] { Selector.Written, Selector.Undeclared, Selector.TwoWriters }
+            select new Shape(Role.Compared, Role.Compared, accrued, fees, true, asset, side, Beside: own)).Where(Valid);
+        var toleranceStride = Coprime((product.Length / ToleranceSampledShapes) + 4, product.Length);
+        var toleranceSampled = Enumerable.Range(0, ToleranceSampledShapes).Select(step => product[(int)((((long)step * toleranceStride) + 2) % product.Length)] with { Sibling = true, Beside = OwnTolerances[step % OwnTolerances.Length], Order = SampledOrders[step % SampledOrders.Length] });
+        var toleranceFriendlyStride = Coprime((product.Length / ToleranceSampledShapes) + 6, product.Length);
+        var toleranceFriendly = Enumerable.Range(0, ToleranceFriendlyShapes).Select(step => product[(int)((((long)step * toleranceFriendlyStride) + 3) % product.Length)] with { Sibling = true, Beside = OwnTolerances[step % OwnTolerances.Length], Friendly = true });
         return terms.Where(Valid).Select(shape => (Shape: shape, Cases: 60))
             .Concat(selectors.Where(Valid).Select(shape => (Shape: shape, Cases: 30)))
             .Concat(orders.Where(Valid).Select(shape => (Shape: shape, Cases: 40)))
             .Concat(oneAtATime.Where(Valid).Select(shape => (Shape: shape, Cases: 60)))
             .Concat(sampled.Select(shape => (Shape: shape, Cases: 30)))
-            .Concat(friendly.Select(shape => (Shape: shape, Cases: 30)));
+            .Concat(friendly.Select(shape => (Shape: shape, Cases: 30)))
+            .Concat(tolerant.Select(shape => (Shape: shape, Cases: 30)))
+            .Concat(toleranceSampled.Select(shape => (Shape: shape, Cases: 30)))
+            .Concat(toleranceFriendly.Select(shape => (Shape: shape, Cases: 30)));
     }
 
     // Pro rata: the quantity is compared, exempt, or declared with role Identity. A root the profile does not declare is a compile error.
@@ -531,6 +589,12 @@ internal static class Issue73FormatOneGrid
 
         public int BrokenConverse { get; init; }
 
+        // The net cash fields less favourable only because the condition of the tolerance beside "attributed" does not hold on the entry.
+        public int FromConditionalTolerance { get; init; }
+
+        // For each tolerance beside "attributed" that is not the plain absolute one, how the net cash differences of its cases stand against it.
+        public Dictionary<string, int> Tolerances { get; init; } = [];
+
         // For each reason the rule gives, how many of the declined explanations carry it.
         public Dictionary<string, int> Reasons { get; init; } = [];
 
@@ -545,7 +609,8 @@ internal static class Issue73FormatOneGrid
         var less = new List<Finding>();
         var reasons = new Dictionary<string, int>(StringComparer.Ordinal);
         var available = new Dictionary<string, int>(StringComparer.Ordinal);
-        int cases = 0, refused = 0, equal = 0, lessCount = 0, more = 0, attributionDiffers = 0, other = 0, explained = 0, declined = 0, brokenLess = 0, brokenConverse = 0;
+        var tolerances = new Dictionary<string, int>(StringComparer.Ordinal);
+        int cases = 0, refused = 0, equal = 0, lessCount = 0, more = 0, attributionDiffers = 0, other = 0, explained = 0, declined = 0, brokenLess = 0, brokenConverse = 0, fromConditional = 0;
         foreach (var batch in Batches(proRata, perShape))
         {
             var was = before(batch);
@@ -573,6 +638,8 @@ internal static class Issue73FormatOneGrid
                     {
                         moved = true;
                         lessCount++;
+                        if (name is "NetCash" && grid.Shape.Tolerance is { Conditional: true } && Issue73FormatOneRule.Accepts(grid, nowSeen.Delta, ignoreCondition: true))
+                            fromConditional++;
                         less.Add(new Finding(grid, name, wasSeen.Outcome, nowSeen.Outcome, wasSeen.AttributedTo, nowSeen.AttributedTo, nowSeen.Delta));
                         if (proRata || name is not "NetCash" || Issue73FormatOneRule.ExplainedByTheRelease(grid, wasSeen) is false || Issue73FormatOneRule.Unavailable(grid) is false || Issue73FormatOneRule.IsBreakWithNoRoots(nowSeen) is false)
                         {
@@ -595,6 +662,15 @@ internal static class Issue73FormatOneGrid
                         other++;
                         offenders.Add($"DELTA {grid.Describe()}: {name}");
                     }
+                }
+
+                if (proRata is false && grid.Shape.Tolerance is { } own && own != Own.Plain && NetDifference(grid) is var difference && difference != 0m)
+                {
+                    var how = Issue73FormatOneRule.Accepts(grid, difference) ? "accepts"
+                        : own.Conditional && Issue73FormatOneRule.Accepts(grid, difference, ignoreCondition: true) ? "would accept if its condition held"
+                        : "does not accept";
+                    var tally = $"{own.Describe()}, {how}";
+                    tolerances[tally] = tolerances.GetValueOrDefault(tally) + 1;
                 }
 
                 if (proRata is false)
@@ -651,6 +727,8 @@ internal static class Issue73FormatOneGrid
             WithoutExampleKind = less.Count(finding => Kinds(finding).Length == 0),
             BrokenLess = brokenLess,
             BrokenConverse = brokenConverse,
+            FromConditionalTolerance = fromConditional,
+            Tolerances = tolerances,
             Reasons = reasons,
             Available = available,
         };
@@ -694,9 +772,9 @@ internal static class Issue73FormatOneGrid
 
     private static bool Differ(decimal? left, decimal? right) => Zero(left) != Zero(right);
 
-    // A field measured inside the numeric tolerance the profile gives it keeps the outcome the release gave, so it is never a less favourable result.
+    // A field that its own tolerance accepts keeps the outcome the release gave, so it is never a less favourable result.
     private static bool InsideItsOwnTolerance(Finding finding) =>
-        finding.Case.Shape.Sibling && Math.Abs(finding.Delta) <= SiblingTolerance;
+        Issue73FormatOneRule.Accepts(finding.Case, finding.Delta);
 
     // What a selector holds on each row: null when no rule wrote it, which is every row of an undeclared one and a row the gate shuts out of a gated one.
     private static (string? Left, string? Right) Held(Selector selector, (string Left, string Right) value, (string Left, string Right) gate) =>
