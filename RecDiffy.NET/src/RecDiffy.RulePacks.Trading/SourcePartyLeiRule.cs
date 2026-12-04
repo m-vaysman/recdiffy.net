@@ -2,10 +2,6 @@ using RecDiffy.Rules;
 
 namespace RecDiffy.RulePacks.Trading;
 
-// party.resolveLei. Looks the LEI up in the reference data and writes the party it names (product issue 73). What from reads is
-// decided when the profile compiles: a format version 2 profile reads a listed source column from the source and nothing else,
-// and a name that is only a field as the field. A LEI that is not established writes the party as unknown. Format version 1
-// keeps its reading: the field's display text, then the source cell.
 internal sealed class SourcePartyLeiRule(string from, string to, ReadSource? read) : INormalizationRule
 {
     public string RuleId => "party.resolveLei";

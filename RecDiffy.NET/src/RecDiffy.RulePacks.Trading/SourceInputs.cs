@@ -10,9 +10,6 @@ internal enum InputState
     Unknown,
 }
 
-// What one text argument of a trading rule is on one row in a format version 2 profile: a value, a blank the source states, or
-// not established. Why names the reason an input that is not established is not: a column the row lacks, or a field that holds
-// nothing the source stated. A blank is an answer. An input that is not established is never read as one.
 internal readonly record struct TextInput(InputState State, string? Text, EmptyReason Why)
 {
     public static TextInput Blank { get; } = new(InputState.Blank, null, EmptyReason.NotEmpty);
@@ -22,8 +19,6 @@ internal readonly record struct TextInput(InputState State, string? Text, EmptyR
     public static TextInput Unknown(EmptyReason why) => new(InputState.Unknown, null, why);
 }
 
-// The same for a number. A number the rule could not read from a source cell is not established either, and carries the
-// diagnostic code and the cell's text so the rule can report it as decimal.parse does.
 internal readonly record struct NumberInput(InputState State, decimal Number, EmptyReason Why, string? Refusal, string? RawText)
 {
     public static NumberInput Blank { get; } = new(InputState.Blank, 0m, EmptyReason.NotEmpty, null, null);
@@ -35,12 +30,8 @@ internal readonly record struct NumberInput(InputState State, decimal Number, Em
     public static NumberInput Unreadable(string refusal, string? rawText) => new(InputState.Unknown, 0m, EmptyReason.Unreadable, refusal, rawText);
 }
 
-// The reads of the trading rules that name a column or a field. A format version 2 side decides what an argument names when the
-// rule is built, so a rule reads the one thing the compiled profile says and never the other.
 internal static class SourceInputs
 {
-    // The column when the side lists one, and otherwise the field, as the compiled profile recorded it. A name that is neither
-    // stands for the column: the compiler refuses that profile, so the answer only has to be total.
     public static ReadSource Reading(RuleSettings settings, string name, FieldSchema schema)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -54,7 +45,6 @@ internal static class SourceInputs
     public static NumberInput Number(RowContext row, ReadSource source, string name, NumberFormatInfo format) =>
         source is ReadSource.Column ? NumberColumn(row, name, format) : NumberField(row, name);
 
-    // A cell the row has is read as trimmed text, and a blank one is a blank. A column the row lacks is not a blank.
     private static TextInput TextColumn(RowContext row, string name) =>
         row.Raw.TryGetValue(name, out var raw)
             ? InvariantText.Of(raw)?.Trim() switch
@@ -64,8 +54,6 @@ internal static class SourceInputs
             }
             : TextInput.Unknown(EmptyReason.ColumnAbsent);
 
-    // A field that holds a value is that value, and one whose source stated a blank is a blank. Every other empty field is not
-    // established, whatever emptied it.
     private static TextInput TextField(RowContext row, string name) =>
         (row.Display(name), row.EmptyReasonOf(name)) switch
         {
@@ -94,7 +82,6 @@ internal static class SourceInputs
             (_, var why) => NumberInput.Unknown(why),
         };
 
-    // Format version 1 only: the rule's compiled read is null there, and a rule that holds one has no use for this read.
     public static string? LegacyText(RowContext row, string name, object? compiledRead) =>
         compiledRead is null
             ? row.Display(name) ?? (row.Raw.TryGetValue(name, out var raw) ? InvariantText.Of(raw)?.Trim() : null)

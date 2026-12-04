@@ -3,8 +3,6 @@ using RecDiffy.Rules;
 
 namespace RecDiffy.RulePacks.Trading;
 
-// fees.inferFromNet with the arithmetic of InferFeesFromNetRule (product issue 73). In a format version 2 profile an accrued that no rule
-// could establish is not zero on an Equity or a Forward: only a blank the source states, or a field no rule wrote, takes the default.
 internal sealed class EstablishedFeesFromNetRule(string to, int scale, MidpointMode midpoint, bool signedCash, bool establishesAccrued) : INormalizationRule
 {
     public string RuleId => "fees.inferFromNet";
@@ -42,7 +40,6 @@ internal sealed class EstablishedFeesFromNetRule(string to, int scale, MidpointM
             _ => Fee.None,
         };
 
-    // Dividing the price by 100 is exact, and keeps a large quantity from overflowing before it is scaled down.
     private decimal? Principal(RowContext row) =>
         (DecimalCells.Of(row, TradeFields.Quantity) is { } quantity ? decimal.Abs(quantity) : (decimal?)null, DecimalCells.Of(row, TradeFields.Price), row.Display(TradeFields.AssetClass)) switch
         {
@@ -66,7 +63,6 @@ internal sealed class EstablishedFeesFromNetRule(string to, int scale, MidpointM
     private RowContext Write(RowContext row, decimal fees) =>
         row.Write(to, CanonicalCell.FromDecimal(fees), RuleId, row.Display(TradeFields.NetCash), fees.ToString(CultureInfo.InvariantCulture));
 
-    // An accrued is a number, absent (no default applies), or not established for a reason.
     private readonly record struct Accrual(decimal? Amount, EmptyReason? Unestablished);
 
     private abstract record Fee
