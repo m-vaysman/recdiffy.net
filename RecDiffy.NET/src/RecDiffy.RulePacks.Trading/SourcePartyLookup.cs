@@ -28,7 +28,7 @@ internal static class SourcePartyLookup
         };
 
     public static bool Open(RowContext row, string to) =>
-        row.IsNull(to) && row.EmptyReasonOf(to) is EmptyReason.NeverWritten or EmptyReason.BlankInSource;
+        SourceInputs.Open(row, to);
 
     private static RowContext Unknown(RowContext row, TextInput input, string to, string ruleId) =>
         row.Write(to, CanonicalCell.Null(FieldType.Identifier, input.Why), ruleId, null, null);

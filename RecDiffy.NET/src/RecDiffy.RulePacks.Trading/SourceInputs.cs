@@ -39,6 +39,9 @@ internal static class SourceInputs
         return settings.Read(ReadTarget.ColumnElseField, name, schema)?.Source ?? ReadSource.Column;
     }
 
+    public static bool Open(RowContext row, string field) =>
+        !row.Values.TryGetValue(field, out var cell) || cell is { IsNull: true, Reason: EmptyReason.BlankInSource };
+
     public static TextInput Text(RowContext row, ReadSource source, string name) =>
         source is ReadSource.Column ? TextColumn(row, name) : TextField(row, name);
 
