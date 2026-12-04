@@ -19,21 +19,20 @@ public class Issue73ReadGateTests
         "RecDiffy/Rules/WhenTruth.cs",
     ];
 
-    // Replaced and obsolete. No registration selects them, so no profile of either format reaches them.
+    // Replaced and obsolete. No registration selects them, so no profile of either format reaches them. Each rule class in these files is tagged [Obsolete], which a test below checks.
     private static readonly string[] ObsoleteOnly =
-    [
-        "RecDiffy.RulePacks.Trading/SideResolveRule.cs",
-        "RecDiffy.RulePacks.Trading/Treasury32ndsRule.cs",
-    ];
-
-    // OPEN. These registered rules still read an argument per row, field first and then column, in both formats. Format version 2
-    // is meant to decide it at compile (decision D6). Move a file out of this list when its rule reads what the compiled profile says.
-    private static readonly string[] OpenInFormatTwo =
     [
         "RecDiffy.RulePacks.Trading/CashToPerspectiveRule.cs",
         "RecDiffy.RulePacks.Trading/CultureSideResolveRule.cs",
         "RecDiffy.RulePacks.Trading/PartyRules.cs",
+        "RecDiffy.RulePacks.Trading/SideResolveRule.cs",
+        "RecDiffy.RulePacks.Trading/Treasury32ndsRule.cs",
     ];
+
+    // A registered rule that reads an argument per row, field first and then column, in format version 2. Version 2 decides it at
+    // compile (decision D6), so a rule that reads through WhenMatcher or WhenTruth is a defect. The list is empty and stays empty:
+    // a file that calls them must be named above, and a registered rule is never one of those.
+    private static readonly string[] OpenInFormatTwo = [];
 
     private static readonly string[] TypedEvaluators =
     [
@@ -100,6 +99,24 @@ public class Issue73ReadGateTests
         Assert.Contains("TypedWhenTruth.Applies(step.ApplicableTyped", evidence, StringComparison.Ordinal);
         Assert.Contains("TypedWhenTruth.Grants(step.ToleranceTyped", evidence, StringComparison.Ordinal);
         Assert.Contains("TypedWhenTruth.Routes(typed, row.Context)", reconciler, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Every_rule_class_in_a_file_that_only_obsolete_code_reads_through_is_obsolete()
+    {
+        var trading = typeof(RecDiffy.RulePacks.Trading.TradingRulePack).Assembly.GetTypes();
+        var declared = Sources()
+            .Where(file => ObsoleteOnly.Contains(file.Relative, StringComparer.Ordinal))
+            .SelectMany(file => Regex.Matches(file.Text, @"\b(?:class|record|struct)\s+(?<name>\w+)", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(5)).Select(match => (file.Relative, Name: match.Groups["name"].Value)))
+            .ToArray();
+
+        Assert.NotEmpty(declared);
+        var notObsolete = declared
+            .Where(entry => trading.Where(type => string.Equals(type.Name, entry.Name, StringComparison.Ordinal) && typeof(RecDiffy.Rules.INormalizationRule).IsAssignableFrom(type)).Any(type => Attribute.IsDefined(type, typeof(ObsoleteAttribute)) is false))
+            .Select(entry => entry.Relative + ": " + entry.Name)
+            .ToArray();
+
+        Assert.True(notObsolete.Length == 0, "Not tagged [Obsolete]: " + string.Join(", ", notObsolete));
     }
 
     private static IReadOnlyList<(string Relative, string Text)> Sources()
