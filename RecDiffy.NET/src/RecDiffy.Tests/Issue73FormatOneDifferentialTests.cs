@@ -32,6 +32,18 @@ public class Issue73FormatOneDifferentialTests(ITestOutputHelper output)
         Attributions = AttributionRegistry.Empty.Register(new DomainNetCashAttribution()).Register(new ProRataToQuantityAttribution()),
     };
 
+    // The ways a net cash difference can stand against a tolerance beside attributed that is not the plain absolute one, each of which the grid must reach.
+    private static readonly string[] ToleranceOutcomes =
+    [
+        "conditional absolute 6, accepts",
+        "conditional absolute 6, would accept if its condition held",
+        "conditional absolute 6, does not accept",
+        "relative 0.0003, accepts",
+        "relative 0.0003, does not accept",
+        "absolute 2 or relative 0.00005, accepts",
+        "absolute 2 or relative 0.00005, does not accept",
+    ];
+
     private static Report Compare(bool proRata, int perShape) =>
         Issue73FormatOneGrid.Compare(proRata, perShape, batch => RunWith(Released, batch), batch => RunWith(Current, batch));
 
@@ -42,6 +54,8 @@ public class Issue73FormatOneDifferentialTests(ITestOutputHelper output)
 
         output.WriteLine($"net cash: {report.Cases} cases, {report.Refused} profiles refused alike, {report.Equal} equal, {report.Less} less favourable fields ({report.WithoutExampleKind} with no example kind), {report.More} more favourable, {report.AttributionDiffers} attribution differs, {report.OtherDiffers} other");
         output.WriteLine($"the release explained {report.Explained} net cash fields past their own tolerance, the rule says {report.Declined} of them are unavailable; rule (ii) broken {report.BrokenLess} times, rule (iii) broken {report.BrokenConverse} times");
+        output.WriteLine($"{report.FromConditionalTolerance} net cash fields are less favourable only because the condition of the tolerance beside attributed does not hold on the entry");
+        output.WriteLine("net cash differences against the tolerance beside attributed, where it is not the plain absolute one:\n" + string.Join("\n", report.Tolerances.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"  {pair.Key}: {pair.Value}")));
         output.WriteLine(string.Join("\n", report.Kinds.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"  {pair.Key}: {pair.Value}")));
         output.WriteLine("declined explanations, by the reason the rule gives:\n" + string.Join("\n", report.Reasons.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"  {pair.Key}: {pair.Value}")));
         output.WriteLine("explanations the release gave that stay available, by how an input is declared or written:\n" + string.Join("\n", report.Available.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"  {pair.Key}: {pair.Value}")));
@@ -53,6 +67,8 @@ public class Issue73FormatOneDifferentialTests(ITestOutputHelper output)
         Assert.True(report.Declined >= 1_000 && report.Declined < report.Explained, "The rule declines thousands of explanations, and not all of them.");
         Assert.All(Issue73FormatOneRule.AllReasons, reason => Assert.True(report.Reasons.ContainsKey(reason), "never the reason of a declined explanation: " + reason));
         Assert.All(ListedKinds, kind => Assert.True(report.Kinds.ContainsKey(kind), kind));
+        Assert.True(report.FromConditionalTolerance >= 100, "Hundreds of net cash fields are less favourable only because a tolerance's own condition does not hold.");
+        Assert.All(ToleranceOutcomes, outcome => Assert.True(report.Tolerances.GetValueOrDefault(outcome) >= 100, "the grid reaches too few net cash differences where: " + outcome));
         Assert.All(ListedKinds, kind => Assert.True(report.Alone.ContainsKey(kind), "never reached with no other kind listed: " + kind));
     }
 
