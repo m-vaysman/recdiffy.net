@@ -6,6 +6,21 @@ RecDiffy.AggregatorKind :: enum value FromRole = 2
 RecDiffy.AggregatorKind :: enum value Same = 0
 RecDiffy.AggregatorKind :: enum value Sum = 1
 RecDiffy.AggregatorKind :: type public enum : int
+RecDiffy.AttributionInputPlan :: constructor public (RecDiffy.AttributionInputRole Role, RecDiffy.ReadPlan Read)
+RecDiffy.AttributionInputPlan :: method public RecDiffy.AttributionInputPlan <Clone>$()
+RecDiffy.AttributionInputPlan :: method public bool Equals(RecDiffy.AttributionInputPlan? other)
+RecDiffy.AttributionInputPlan :: method public override bool Equals(object? obj)
+RecDiffy.AttributionInputPlan :: method public override int GetHashCode()
+RecDiffy.AttributionInputPlan :: method public override string ToString()
+RecDiffy.AttributionInputPlan :: method public static bool op_Equality(RecDiffy.AttributionInputPlan? left, RecDiffy.AttributionInputPlan? right)
+RecDiffy.AttributionInputPlan :: method public static bool op_Inequality(RecDiffy.AttributionInputPlan? left, RecDiffy.AttributionInputPlan? right)
+RecDiffy.AttributionInputPlan :: method public void Deconstruct(out RecDiffy.AttributionInputRole Role, out RecDiffy.ReadPlan Read)
+RecDiffy.AttributionInputPlan :: property public RecDiffy.AttributionInputRole Role { get; init; }
+RecDiffy.AttributionInputPlan :: property public RecDiffy.ReadPlan Read { get; init; }
+RecDiffy.AttributionInputPlan :: type public sealed class implements System.IEquatable<RecDiffy.AttributionInputPlan>
+RecDiffy.AttributionInputRole :: enum value Selector = 1
+RecDiffy.AttributionInputRole :: enum value Term = 0
+RecDiffy.AttributionInputRole :: type public enum : int
 RecDiffy.CanonicalCell :: constructor public (RecDiffy.FieldType Type, bool IsNull, decimal Number, System.DateOnly Date, int Interned, string? Text)
 RecDiffy.CanonicalCell :: method public bool Equals(RecDiffy.CanonicalCell other)
 RecDiffy.CanonicalCell :: method public override bool Equals(object obj)
@@ -38,8 +53,11 @@ RecDiffy.ComparedFieldPlan :: method public static bool op_Equality(RecDiffy.Com
 RecDiffy.ComparedFieldPlan :: method public static bool op_Inequality(RecDiffy.ComparedFieldPlan? left, RecDiffy.ComparedFieldPlan? right)
 RecDiffy.ComparedFieldPlan :: method public void Deconstruct(out RecDiffy.FieldDeclaration Field, out RecDiffy.ToleranceDeclaration Tolerance, out RecDiffy.WhenClause? ApplicableWhen, out string? Attribution)
 RecDiffy.ComparedFieldPlan :: property public RecDiffy.FieldDeclaration Field { get; init; }
+RecDiffy.ComparedFieldPlan :: property public RecDiffy.ReadPlan? ApplicableWhenRead { get; init; }
+RecDiffy.ComparedFieldPlan :: property public RecDiffy.ReadPlan? ToleranceWhenRead { get; init; }
 RecDiffy.ComparedFieldPlan :: property public RecDiffy.ToleranceDeclaration Tolerance { get; init; }
 RecDiffy.ComparedFieldPlan :: property public RecDiffy.WhenClause? ApplicableWhen { get; init; }
+RecDiffy.ComparedFieldPlan :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.AttributionInputPlan>? AttributionInputs { get; init; }
 RecDiffy.ComparedFieldPlan :: property public string? Attribution { get; init; }
 RecDiffy.ComparedFieldPlan :: property public string? Combine { get; init; }
 RecDiffy.ComparedFieldPlan :: type public sealed class implements System.IEquatable<RecDiffy.ComparedFieldPlan>
@@ -267,6 +285,9 @@ RecDiffy.NormalizationSide :: property public System.Collections.Generic.IReadOn
 RecDiffy.NormalizationSide :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.RuleCall> Parse { get; init; }
 RecDiffy.NormalizationSide :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.RuleCall> Validate { get; init; }
 RecDiffy.NormalizationSide :: type public sealed class implements System.IEquatable<RecDiffy.NormalizationSide>
+RecDiffy.NumberOrigin :: enum value Derived = 1
+RecDiffy.NumberOrigin :: enum value Source = 0
+RecDiffy.NumberOrigin :: type public enum : int
 RecDiffy.PackageBuilder :: method public RecDiffy.PackageBuilder DifferenceByRole(string field, string role, string? otherRole = null)
 RecDiffy.PackageBuilder :: method public RecDiffy.PackageBuilder FromRole(string field, string role)
 RecDiffy.PackageBuilder :: method public RecDiffy.PackageBuilder RequireRoles(params string[] roles)
@@ -358,6 +379,7 @@ RecDiffy.PathPlan :: method public override string ToString()
 RecDiffy.PathPlan :: method public static bool op_Equality(RecDiffy.PathPlan? left, RecDiffy.PathPlan? right)
 RecDiffy.PathPlan :: method public static bool op_Inequality(RecDiffy.PathPlan? left, RecDiffy.PathPlan? right)
 RecDiffy.PathPlan :: method public void Deconstruct(out string Id, out RecDiffy.RouteDeclaration Route, out System.Collections.Generic.IReadOnlyList<RecDiffy.PassPlan> Passes, out System.Collections.Generic.IReadOnlyList<RecDiffy.ComparedFieldPlan> Compared)
+RecDiffy.PathPlan :: property public RecDiffy.ReadPlan? RouteRead { get; init; }
 RecDiffy.PathPlan :: property public RecDiffy.RouteDeclaration Route { get; init; }
 RecDiffy.PathPlan :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.ComparedFieldPlan> Compared { get; init; }
 RecDiffy.PathPlan :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.PassPlan> Passes { get; init; }
@@ -513,6 +535,23 @@ RecDiffy.ProfileWriter :: type public static class
 RecDiffy.ProposalSink :: constructor public ()
 RecDiffy.ProposalSink :: method public void Propose(System.Collections.Generic.IReadOnlyList<int> left, System.Collections.Generic.IReadOnlyList<int> right, string key)
 RecDiffy.ProposalSink :: type public sealed class
+RecDiffy.ReadPlan :: constructor public (string Name, RecDiffy.ReadSource Source, RecDiffy.FieldType? Type, int? Scale)
+RecDiffy.ReadPlan :: method public RecDiffy.ReadPlan <Clone>$()
+RecDiffy.ReadPlan :: method public bool Equals(RecDiffy.ReadPlan? other)
+RecDiffy.ReadPlan :: method public override bool Equals(object? obj)
+RecDiffy.ReadPlan :: method public override int GetHashCode()
+RecDiffy.ReadPlan :: method public override string ToString()
+RecDiffy.ReadPlan :: method public static bool op_Equality(RecDiffy.ReadPlan? left, RecDiffy.ReadPlan? right)
+RecDiffy.ReadPlan :: method public static bool op_Inequality(RecDiffy.ReadPlan? left, RecDiffy.ReadPlan? right)
+RecDiffy.ReadPlan :: method public void Deconstruct(out string Name, out RecDiffy.ReadSource Source, out RecDiffy.FieldType? Type, out int? Scale)
+RecDiffy.ReadPlan :: property public RecDiffy.FieldType? Type { get; init; }
+RecDiffy.ReadPlan :: property public RecDiffy.ReadSource Source { get; init; }
+RecDiffy.ReadPlan :: property public int? Scale { get; init; }
+RecDiffy.ReadPlan :: property public string Name { get; init; }
+RecDiffy.ReadPlan :: type public sealed class implements System.IEquatable<RecDiffy.ReadPlan>
+RecDiffy.ReadSource :: enum value Column = 0
+RecDiffy.ReadSource :: enum value Field = 1
+RecDiffy.ReadSource :: type public enum : int
 RecDiffy.RecBatch :: constructor public (RecDiffy.CompiledProfile Profile, RecDiffy.ReferenceDataSet Reference, System.Collections.Immutable.ImmutableList<RecDiffy.RecRow> Left, System.Collections.Immutable.ImmutableList<RecDiffy.RecRow> Right, int Version)
 RecDiffy.RecBatch :: method public RecDiffy.RecBatch <Clone>$()
 RecDiffy.RecBatch :: method public bool Equals(RecDiffy.RecBatch? other)
@@ -1083,14 +1122,30 @@ RecDiffy.RulePlan :: method public override string ToString()
 RecDiffy.RulePlan :: method public static bool op_Equality(RecDiffy.RulePlan? left, RecDiffy.RulePlan? right)
 RecDiffy.RulePlan :: method public static bool op_Inequality(RecDiffy.RulePlan? left, RecDiffy.RulePlan? right)
 RecDiffy.RulePlan :: method public void Deconstruct(out string RuleId, out RecDiffy.Rules.RulePhase Phase, out RecDiffy.WhenClause? Condition, out System.Collections.Generic.IReadOnlyList<string> Writes, out System.Collections.Generic.IReadOnlyList<string> ReadsFields, out RecDiffy.KnownNames ReadsColumns, out RecDiffy.RuleCall Call)
+RecDiffy.RulePlan :: property public RecDiffy.FieldType? WritesType { get; init; }
 RecDiffy.RulePlan :: property public RecDiffy.KnownNames ReadsColumns { get; init; }
+RecDiffy.RulePlan :: property public RecDiffy.NumberOrigin? WritesNumber { get; init; }
+RecDiffy.RulePlan :: property public RecDiffy.ReadPlan? ConditionRead { get; init; }
 RecDiffy.RulePlan :: property public RecDiffy.RuleCall Call { get; init; }
 RecDiffy.RulePlan :: property public RecDiffy.Rules.RulePhase Phase { get; init; }
 RecDiffy.RulePlan :: property public RecDiffy.WhenClause? Condition { get; init; }
+RecDiffy.RulePlan :: property public System.Collections.Generic.IReadOnlyList<RecDiffy.RuleReadPlan>? Reads { get; init; }
 RecDiffy.RulePlan :: property public System.Collections.Generic.IReadOnlyList<string> ReadsFields { get; init; }
 RecDiffy.RulePlan :: property public System.Collections.Generic.IReadOnlyList<string> Writes { get; init; }
 RecDiffy.RulePlan :: property public string RuleId { get; init; }
 RecDiffy.RulePlan :: type public sealed class implements System.IEquatable<RecDiffy.RulePlan>
+RecDiffy.RuleReadPlan :: constructor public (string? Argument, RecDiffy.ReadPlan Read)
+RecDiffy.RuleReadPlan :: method public RecDiffy.RuleReadPlan <Clone>$()
+RecDiffy.RuleReadPlan :: method public bool Equals(RecDiffy.RuleReadPlan? other)
+RecDiffy.RuleReadPlan :: method public override bool Equals(object? obj)
+RecDiffy.RuleReadPlan :: method public override int GetHashCode()
+RecDiffy.RuleReadPlan :: method public override string ToString()
+RecDiffy.RuleReadPlan :: method public static bool op_Equality(RecDiffy.RuleReadPlan? left, RecDiffy.RuleReadPlan? right)
+RecDiffy.RuleReadPlan :: method public static bool op_Inequality(RecDiffy.RuleReadPlan? left, RecDiffy.RuleReadPlan? right)
+RecDiffy.RuleReadPlan :: method public void Deconstruct(out string? Argument, out RecDiffy.ReadPlan Read)
+RecDiffy.RuleReadPlan :: property public RecDiffy.ReadPlan Read { get; init; }
+RecDiffy.RuleReadPlan :: property public string? Argument { get; init; }
+RecDiffy.RuleReadPlan :: type public sealed class implements System.IEquatable<RecDiffy.RuleReadPlan>
 RecDiffy.RuleRegistry :: constructor public ()
 RecDiffy.RuleRegistry :: method public RecDiffy.RuleRegistry <Clone>$()
 RecDiffy.RuleRegistry :: method public bool Equals(RecDiffy.RuleRegistry? other)

@@ -18,14 +18,14 @@ internal static class ProfilePlanBuilder
         ArgumentNullException.ThrowIfNull(profile);
         var document = profile.Document;
         return new ProfilePlan(
-            SideOf(profile, "left", profile.LeftRules),
-            SideOf(profile, "right", profile.RightRules),
-            [.. document.Paths.Select(path => Path(profile, path))],
+            SideOf(profile, "left", profile.LeftRules, profile.Reads?.Left),
+            SideOf(profile, "right", profile.RightRules, profile.Reads?.Right),
+            [.. document.Paths.Select((path, index) => Path(profile, path, profile.Reads?.Paths[index]))],
             document.Midpoint,
             document.Limits);
     }
 
-    private static SidePlan SideOf(CompiledProfile profile, string name, IReadOnlyList<CompiledRule> rules)
+    private static SidePlan SideOf(CompiledProfile profile, string name, IReadOnlyList<CompiledRule> rules, ImmutableArray<RuleReads>? reads)
     {
         var document = profile.Document;
         var consolidation = document.Consolidation.TryGetValue(name, out var found) ? found : null;
@@ -33,12 +33,13 @@ internal static class ProfilePlanBuilder
             name,
             document.SourceKeys.GetValueOrDefault(name) ?? "",
             document.SourceColumns.TryGetValue(name, out var columns) ? [.. columns] : null,
-            [.. rules.Select(Rule)],
+            [.. rules.Select((rule, index) => Rule(rule, reads?[index]))],
             consolidation?.Lifecycle is { } lifecycle ? new ConsolidationLifecycle(lifecycle.ActionField, lifecycle.TargetField, lifecycle.ScopeField, lifecycle.CorrPointsAt) : null,
             [.. (consolidation?.Packages ?? []).Select(Package)]);
     }
 
-    private static RulePlan Rule(CompiledRule compiled)
+    // reads is the rule's entry in the compiled read contract, which only a format version 2 profile has.
+    private static RulePlan Rule(CompiledRule compiled, RuleReads? reads)
     {
         var rule = compiled.Rule;
         var call = compiled.Call ?? new RuleCall(rule.RuleId, compiled.When, ImmutableDictionary<string, string>.Empty, ImmutableDictionary<string, IReadOnlyList<string>>.Empty, ImmutableDictionary<string, IReadOnlyDictionary<string, string>>.Empty);
@@ -49,7 +50,13 @@ internal static class ProfilePlanBuilder
             [.. rule.Writes.Select(field => field.Name)],
             [.. rule.Reads.Select(field => field.Name)],
             Shipped(rule) ? KnownNames.Of(SourceColumnCheck.ColumnReferences(call).Select(reference => reference.Column).Distinct(StringComparer.Ordinal)) : KnownNames.Unknown,
-            call);
+            call)
+        {
+            ConditionRead = reads?.Condition?.Read.Plan,
+            Reads = reads?.Reads is { } declared ? [.. declared.Select(read => new RuleReadPlan(read.Argument, read.Read.Plan))] : null,
+            WritesType = reads?.WritesType,
+            WritesNumber = reads?.WritesNumber,
+        };
     }
 
     private static bool Shipped(INormalizationRule rule) =>
@@ -70,19 +77,27 @@ internal static class ProfilePlanBuilder
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown aggregator kind."),
     };
 
-    private static PathPlan Path(CompiledProfile profile, PathDeclaration path) => new(
+    private static PathPlan Path(CompiledProfile profile, PathDeclaration path, PathReads? reads) => new(
         path.Id,
         path.Route,
         [.. path.Passes.Select(pass => Pass(pass, profile.Document.Limits))],
         [.. DiffPlan.From(path, profile.Document.Fields, profile.Document.Midpoint, profile.Attributions).Steps
-            .Select(step => new ComparedFieldPlan(
-                step.Field,
-                step.Tolerance ?? new ToleranceDeclaration("Exact", null, null, null, null),
-                step.ApplicableWhen,
-                step.Attribution)
-            {
-                Combine = step.Combine,
-            })]);
+            .Select(step => Compared(step, reads?.Compared.GetValueOrDefault(step.Field.Name)))])
+    {
+        RouteRead = reads?.Route?.Plan,
+    };
+
+    private static ComparedFieldPlan Compared(DiffStep step, ComparedReads? reads) => new(
+        step.Field,
+        step.Tolerance ?? new ToleranceDeclaration("Exact", null, null, null, null),
+        step.ApplicableWhen,
+        step.Attribution)
+    {
+        Combine = step.Combine,
+        ApplicableWhenRead = reads?.ApplicableWhen?.Plan,
+        ToleranceWhenRead = reads?.ToleranceWhen?.Plan,
+        AttributionInputs = reads?.Inputs is { } inputs ? [.. inputs.Select(input => new AttributionInputPlan(input.Role, input.Read.Plan))] : null,
+    };
 
     private static PassPlan Pass(PassDeclaration pass, SearchLimits limits)
     {

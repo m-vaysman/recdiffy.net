@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using RecDiffy.Rules;
 
 namespace RecDiffy;
@@ -49,7 +50,61 @@ public sealed record RulePlan(
     IReadOnlyList<string> Writes,
     IReadOnlyList<string> ReadsFields,
     KnownNames ReadsColumns,
-    RuleCall Call);
+    RuleCall Call)
+{
+    /// <summary>Format version 2: what the rule's <c>when</c> reads, decided at compile. Null when the rule has no condition, and in format version 1.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ReadPlan? ConditionRead { get; init; }
+
+    /// <summary>Format version 2: every source column and every field the rule reads, decided at compile, in the order the rule states them. Null in format version 1, and for a rule that states nothing about what it reads.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<RuleReadPlan>? Reads { get; init; }
+
+    /// <summary>Format version 2: the type of value the rule writes, as the rule states it. Null when the rule writes nothing or states nothing, and in format version 1.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FieldType? WritesType { get; init; }
+
+    /// <summary>Format version 2: where the number the rule writes comes from. Null when the rule writes no number, and in format version 1.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public NumberOrigin? WritesNumber { get; init; }
+}
+
+/// <summary>What a read names: a column of the side's source, or a declared field.</summary>
+public enum ReadSource
+{
+    /// <summary>A source column the side lists in <c>sources.&lt;side&gt;.columns</c>.</summary>
+    Column,
+
+    /// <summary>A declared field.</summary>
+    Field,
+}
+
+/// <summary>Where the number a rule writes comes from.</summary>
+public enum NumberOrigin
+{
+    /// <summary>The rule reads the number from the source, changed at most by a conversion the rule declares to be exact, such as a factor or a sign.</summary>
+    Source,
+
+    /// <summary>The rule computes the number from fields the row already holds, and rounds the result to the field's scale.</summary>
+    Derived,
+}
+
+/// <summary>One read, decided at compile: the one source column or the one field a name stands for.</summary>
+/// <param name="Name">The name of the column or the field.</param>
+/// <param name="Source">Whether the name is a source column or a declared field.</param>
+/// <param name="Type">The declared type of the field. Null for a source column, which has none, and for an attribution input that is not a declared field.</param>
+/// <param name="Scale">The declared scale of a Decimal field. Null for every other read.</param>
+public sealed record ReadPlan(string Name, ReadSource Source, FieldType? Type, int? Scale);
+
+/// <summary>One read of a rule.</summary>
+/// <param name="Argument">The argument of the rule call that names the read, such as <c>from</c>. Null for a field the rule reads whatever its arguments say.</param>
+/// <param name="Read">What is read.</param>
+public sealed record RuleReadPlan(string? Argument, ReadPlan Read);
+
+/// <summary>One field an attribution reads, beside the field it explains.</summary>
+/// <param name="Role">How the attribution uses the field.</param>
+/// <param name="Read">What is read. An attribution reads fields only.</param>
+public sealed record AttributionInputPlan(AttributionInputRole Role, ReadPlan Read);
 
 /// <summary>A list of names that is either known or explicitly unknown. An unknown list is not an empty one.</summary>
 /// <param name="IsKnown">False when the engine cannot know the names.</param>
@@ -74,7 +129,12 @@ public sealed record KnownNames(bool IsKnown, IReadOnlyList<string> Names)
 /// <param name="Route">Which rows the path takes.</param>
 /// <param name="Passes">The matching passes in the order they run.</param>
 /// <param name="Compared">The fields the path compares, in the order the profile declares the fields.</param>
-public sealed record PathPlan(string Id, RouteDeclaration Route, IReadOnlyList<PassPlan> Passes, IReadOnlyList<ComparedFieldPlan> Compared);
+public sealed record PathPlan(string Id, RouteDeclaration Route, IReadOnlyList<PassPlan> Passes, IReadOnlyList<ComparedFieldPlan> Compared)
+{
+    /// <summary>Format version 2: what the route reads on each row, decided at compile. Null when the route takes every row, and in format version 1.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ReadPlan? RouteRead { get; init; }
+}
 
 /// <summary>One matching pass, with the defaults the engine applies filled in.</summary>
 /// <param name="Id">The pass's id.</param>
@@ -108,4 +168,16 @@ public sealed record ComparedFieldPlan(FieldDeclaration Field, ToleranceDeclarat
 {
     /// <summary>Format version 2: how the field's value is obtained when an entry combines rows, <c>sum</c> or <c>same</c>, or null when the profile declares nothing.</summary>
     public string? Combine { get; init; }
+
+    /// <summary>Format version 2: what <see cref="ApplicableWhen"/> reads on the left row and on the right row, decided at compile. Null when there is no such condition, and in format version 1.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ReadPlan? ApplicableWhenRead { get; init; }
+
+    /// <summary>Format version 2: what the tolerance's <c>when</c> reads on the left row and on the right row, decided at compile. Null when there is no such condition, and in format version 1.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ReadPlan? ToleranceWhenRead { get; init; }
+
+    /// <summary>Format version 2: the fields the attribution states it reads, terms first. Null when the field has no attribution, when the attribution states nothing, and in format version 1.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<AttributionInputPlan>? AttributionInputs { get; init; }
 }

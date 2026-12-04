@@ -73,6 +73,15 @@ internal sealed record RuleSettings(MidpointMode Midpoint, CultureInfo Culture, 
 {
     public bool RefuseBeyondScale { get; init; }
 
+    // Format version 2: the source columns the side lists, so a rule can decide once, when it is built, whether a name is a
+    // column or a field. Null in format version 1, where a rule reads a name as it always has.
+    public IReadOnlySet<string>? Columns { get; init; }
+
+    // What one argument of a rule names on this side, as the compiled read contract records it. Null in format version 1, and
+    // for a name that is neither.
+    public ResolvedRead? Read(ReadTarget target, string name, FieldSchema schema) =>
+        Columns is null ? null : ReadResolver.Argument(target, name, schema, Columns);
+
     public static RuleSettings Invariant(MidpointMode midpoint) => new(midpoint, CultureInfo.InvariantCulture, true);
 }
 

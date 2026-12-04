@@ -20,7 +20,8 @@ public static class TradingRulePack
                 new CashToPerspectiveRule(call.Strings["to"], call.Strings["perspective"], call.Strings["invertWhen"]))
             .DeclareTradingRules()
             .RegisterAttribution(new DomainNetCashAttribution())
-            .RegisterAttribution(new ProRataToQuantityAttribution());
+            .RegisterAttribution(new ProRataToQuantityAttribution())
+            .DeclareTradingAttributionInputs();
     }
 
     // fees.inferFromNet reads unsigned cash unless the profile says "cash": "signed". Any other value is an error, not a default.
