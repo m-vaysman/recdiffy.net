@@ -12,9 +12,8 @@ public class Issue73AttributionGateTests
 {
     private const string AttributionName = "test.explainsAll";
 
-    private static string Profile(int version, string grossDiff) => """
-        {
-          "formatVersion": @V@,
+    // The members after formatVersion, which the code writes, so no text here is a whole profile for the repository corpus to read.
+    private static string Profile(int version, string grossDiff) => "{ \"formatVersion\": " + version.ToString(System.Globalization.CultureInfo.InvariantCulture) + "," + """
           "profileId": "attribution-gate",
           "version": "1.0.0",
           "culture": "en-US",
@@ -41,7 +40,7 @@ public class Issue73AttributionGateTests
             "diff": { "fields": { @GROSS@ "Net": { "tolerance": { "attributed": "test.explainsAll" } } } }
           } ]
         }
-        """.Replace("@V@", version.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal).Replace("@GROSS@", grossDiff, StringComparison.Ordinal);
+        """.Replace("@GROSS@", grossDiff, StringComparison.Ordinal);
 
     // Gross is a listed field of the path whose condition never holds, so it is not compared.
     private const string GrossSkipped = "\"Gross\": { \"applicableWhen\": { \"field\": \"Kind\", \"equals\": \"Never\" } },";
