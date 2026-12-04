@@ -210,7 +210,7 @@ internal static class ReadResolver
     private static (PathReads Reads, IReadOnlyList<ProfileError> Errors) PathOf(PathDeclaration path, int index, FieldSchema schema, IReadOnlySet<string> both, AttributionRegistry attributions)
     {
         var where = $"paths[{index.ToInvariant()}]";
-        var route = path.Route is { Rule: "route.byField", Field: { } routed } ? Subject(routed, schema, both) : null;
+        var route = path.Route is { Rule: "route.byField", Field: { } routed } ? Field(routed, schema) : null;
         var compared = (path.Diff?.Fields ?? ImmutableDictionary<string, FieldDiffDeclaration>.Empty)
             .OrderBy(pair => pair.Key, StringComparer.Ordinal)
             .Select(pair => (pair.Key, Result: ComparedOf(pair.Value, $"{where}.diff.fields.{pair.Key}", schema, both, attributions)))

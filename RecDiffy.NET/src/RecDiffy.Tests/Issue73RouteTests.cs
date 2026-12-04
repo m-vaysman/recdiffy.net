@@ -146,4 +146,31 @@ public class Issue73RouteTests
         Assert.Equal(Alignment.Matched, entry.Alignment);
         Assert.Equal(FieldOutcome.Exact, entry.Outcome);
     }
+
+    // A route names a declared field. A name that is only a source column is refused, once, as it is at base, and the
+    // compiled read contract does not resolve it to a column behind the refusal.
+    [Theory]
+    [InlineData("\"Bond\"")]
+    [InlineData("100")]
+    [InlineData("\"\"")]
+    public void A_route_on_a_name_that_is_only_a_source_column_is_refused_once_whatever_its_operand(string operand)
+    {
+        var json = Profile(2, Columns, Columns, Fields, Rules(Plain), Rules(Plain), Path("kind", "P1", RouteOn("Kind", operand), ""));
+
+        var error = Assert.Single(SemanticsGroupCHarness.Refusal(json));
+
+        Assert.Equal("UnknownField", error.Code);
+        Assert.Contains("Kind", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_route_on_a_name_that_is_a_declared_field_and_also_a_listed_column_reads_the_field()
+    {
+        string[] columns = [.. Columns, "AssetClass"];
+        var json = Profile(2, columns, columns, Fields, Rules(Plain), Rules(Plain), Bond());
+
+        var route = Assert.IsType<ResolvedRead>(SemanticsGroupCHarness.Compile(json).Reads!.Paths[0].Route);
+
+        Assert.Equal((ReadSource.Field, "AssetClass"), (route.Source, route.Name));
+    }
 }
