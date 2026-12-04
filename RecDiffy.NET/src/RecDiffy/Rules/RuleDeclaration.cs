@@ -79,7 +79,9 @@ internal sealed record RuleDeclaration(IReadOnlyDictionary<string, ArgumentKind>
             : throw new ArgumentException($"'{argument.Name}' is not an argument the rule declares, so it cannot name what the rule reads.", nameof(argument));
 
     public RuleDeclaration AsText(params string[] names) =>
-        this with { Sources = [.. Sources.Select(source => names.Contains(source.Name, StringComparer.Ordinal) ? source with { ReadAsText = true } : source)] };
+        names.FirstOrDefault(name => Sources.Any(source => string.Equals(source.Name, name, StringComparison.Ordinal)) is false) is { } unread
+            ? throw new ArgumentException($"'{unread}' is not an argument the rule reads, so it cannot be marked as read as text.", nameof(names))
+            : this with { Sources = [.. Sources.Select(source => names.Contains(source.Name, StringComparer.Ordinal) ? source with { ReadAsText = true } : source)] };
 
     public RuleDeclaration ReadingTextFields(params string[] names) => this with { TextFields = [.. TextFields, .. names] };
 
