@@ -39,7 +39,7 @@ internal sealed class SourceCashToPerspectiveRule(string to, string perspective,
     private TextInput PerspectiveOf(RowContext row) =>
         read is { } source
             ? SourceInputs.Text(row, source, perspective)
-            : SourceInputs.LegacyText(row, perspective) is { } text ? TextInput.Of(text) : TextInput.Blank;
+            : SourceInputs.LegacyText(row, perspective, read) is { } text ? TextInput.Of(text) : TextInput.Blank;
 
     private RowContext Converted(RowContext row, decimal amount, TextInput held) =>
         held switch

@@ -10,7 +10,7 @@ internal static class SourcePartyLookup
     public static TextInput Input(RowContext row, ReadSource? read, string from) =>
         read is { } source
             ? SourceInputs.Text(row, source, from)
-            : SourceInputs.LegacyText(row, from) is { Length: > 0 } text ? TextInput.Of(text) : TextInput.Blank;
+            : SourceInputs.LegacyText(row, from, read) is { Length: > 0 } text ? TextInput.Of(text) : TextInput.Blank;
 
     public static RowContext Lei(RowContext row, TextInput input, string to, string ruleId) =>
         input switch

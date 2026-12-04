@@ -71,7 +71,8 @@ internal static class SourceInputs
         {
             ({ } text, _) => TextInput.Of(text),
             (_, EmptyReason.BlankInSource) => TextInput.Blank,
-            _ => TextInput.Unknown(EmptyReason.ConditionUnknown),
+            (_, EmptyReason.NotEmpty) => TextInput.Unknown(EmptyReason.Unreadable),
+            (_, var why) => TextInput.Unknown(why),
         };
 
     private static NumberInput NumberColumn(RowContext row, string name, NumberFormatInfo format) =>
@@ -90,22 +91,27 @@ internal static class SourceInputs
             ({ } number, _) => NumberInput.Of(number),
             (_, EmptyReason.BlankInSource) => NumberInput.Blank,
             (_, EmptyReason.NotEmpty) => NumberInput.Unreadable("DecimalParse", row.Display(name)),
-            _ => NumberInput.Unknown(EmptyReason.ConditionUnknown),
+            (_, var why) => NumberInput.Unknown(why),
         };
 
-    // Format version 1: the field's display text, and the source column's trimmed text when the field has none.
-    public static string? LegacyText(RowContext row, string name) =>
-        row.Display(name) ?? (row.Raw.TryGetValue(name, out var raw) ? InvariantText.Of(raw)?.Trim() : null);
+    // Format version 1 only: the rule's compiled read is null there, and a rule that holds one has no use for this read.
+    public static string? LegacyText(RowContext row, string name, object? compiledRead) =>
+        compiledRead is null
+            ? row.Display(name) ?? (row.Raw.TryGetValue(name, out var raw) ? InvariantText.Of(raw)?.Trim() : null)
+            : throw FormatOneOnly();
 
-    // Format version 1: the source cell read as decimal.parse reads it, and a number an earlier rule wrote when the cell gives
-    // none. Nothing at all is zero.
-    public static decimal LegacyNumber(RowContext row, string name, NumberFormatInfo format) =>
-        (
-            row.Raw.TryGetValue(name, out var raw) && SourceNumbers.Read(raw, format) is { Kind: SourceReadKind.Value } read ? read.Number : (decimal?)null,
-            row.Values.TryGetValue(name, out var cell) && !cell.IsNull ? cell.Number : (decimal?)null) switch
-        {
-            ({ } fromSource, _) => fromSource,
-            (null, { } earlier) => earlier,
-            _ => 0m,
-        };
+    public static decimal LegacyNumber(RowContext row, string name, NumberFormatInfo format, object? compiledRead) =>
+        compiledRead is null
+            ? (
+                row.Raw.TryGetValue(name, out var raw) && SourceNumbers.Read(raw, format) is { Kind: SourceReadKind.Value } read ? read.Number : (decimal?)null,
+                row.Values.TryGetValue(name, out var cell) && !cell.IsNull ? cell.Number : (decimal?)null) switch
+            {
+                ({ } fromSource, _) => fromSource,
+                (null, { } earlier) => earlier,
+                _ => 0m,
+            }
+            : throw FormatOneOnly();
+
+    private static InvalidOperationException FormatOneOnly() =>
+        new("The format version 1 read was called by a rule that holds a compiled read.");
 }
