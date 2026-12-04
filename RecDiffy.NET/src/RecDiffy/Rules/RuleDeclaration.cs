@@ -46,6 +46,9 @@ internal sealed record RuleDeclaration(IReadOnlyDictionary<string, ArgumentKind>
     /// <summary>The arguments that name what the rule reads, in the order the rule states them. The fields a rule reads whatever its arguments say are its <c>Reads</c>.</summary>
     public ImmutableArray<SourceArgument> Sources { get; init; } = [];
 
+    /// <summary>The fields the rule reads as text by a name that is fixed in the rule, whatever its arguments say. In format version 2 such a field may not be declared Decimal or Date, whose display text is not stable.</summary>
+    public ImmutableArray<string> TextFields { get; init; } = [];
+
     /// <summary>The field types the rule can write. One type for most rules. Empty when the rule writes nothing, or states nothing about what it writes.</summary>
     public ImmutableArray<FieldType> Writes { get; init; } = [];
 
@@ -77,6 +80,8 @@ internal sealed record RuleDeclaration(IReadOnlyDictionary<string, ArgumentKind>
 
     public RuleDeclaration AsText(params string[] names) =>
         this with { Sources = [.. Sources.Select(source => names.Contains(source.Name, StringComparer.Ordinal) ? source with { ReadAsText = true } : source)] };
+
+    public RuleDeclaration ReadingTextFields(params string[] names) => this with { TextFields = [.. TextFields, .. names] };
 
     public RuleDeclaration Writing(params FieldType[] types) => this with { Writes = [.. types] };
 
