@@ -38,10 +38,10 @@ public sealed record SidePlan(
 /// <summary>One rule of a side, as compiled.</summary>
 /// <param name="RuleId">The rule's id, such as <c>decimal.parse</c>.</param>
 /// <param name="Phase">The phase the rule belongs to.</param>
-/// <param name="Condition">The rule's <c>when</c>, or null when it runs on every row. The condition's field is read from a declared field that an earlier rule wrote, and otherwise from the source column of that name.</param>
+/// <param name="Condition">The rule's <c>when</c>, or null when it runs on every row. In format version 1 the condition's field is read from a declared field that an earlier rule wrote, and otherwise from the source column of that name. In format version 2 it is read from the one column or field that <c>ConditionRead</c> names, and from nothing else.</param>
 /// <param name="Writes">The declared fields the rule writes, as the rule declares them.</param>
 /// <param name="ReadsFields">The declared fields the rule reads, as the rule declares them.</param>
-/// <param name="ReadsColumns">The source columns the rule reads: the column named by its <c>from</c>, and the other columns the engine knows that rule id reads. Unknown for a rule that is not one the engine ships, because the engine cannot know which columns such a rule reads.</param>
+/// <param name="ReadsColumns">The source columns the rule reads. In format version 1: the column named by its <c>from</c>, and the other columns the engine knows that rule id reads. In format version 2: the reads of <c>Reads</c> whose source is a column, and the condition's subject when that is a column, so a name that is only a declared field is never listed here. Unknown for a rule that is not one the engine ships, because the engine cannot know which columns such a rule reads.</param>
 /// <param name="Call">The rule's parameters as the profile wrote them, such as the formats of a date.</param>
 public sealed record RulePlan(
     string RuleId,
