@@ -20,8 +20,6 @@ internal readonly record struct TypedOperand(string Text, decimal? Number, DateO
 // declares one by the name, so a field that holds nothing is unknown, whatever a column of the same name holds.
 internal sealed record TypedWhen(string Field, ReadSource Source, WhenOperator Operator, ImmutableArray<TypedOperand> Operands)
 {
-    // An operand names a blank when it is the empty text. A whitespace-only operand is text like any other. A clause or route whose
-    // author names a blank is testing for one, so a blank the source states answers it.
     public bool NamesBlank { get; } = Operands.Any(operand => operand.Number is null && operand.Text.Length == 0);
 
     public static TypedWhen Of(WhenClause clause, ResolvedRead subject)
@@ -38,7 +36,6 @@ internal sealed record TypedWhen(string Field, ReadSource Source, WhenOperator O
         return new TypedWhen(subject.Name, subject.Source, WhenOperator.Is, [Operand(route.EqualsValue ?? "", route.EqualsNumber, subject)]);
     }
 
-    // For a plan built without the compiled read contract: the declared field when there is one, and otherwise the column.
     public static TypedWhen FromSchema(WhenClause clause, IReadOnlyList<FieldDeclaration> fields)
     {
         ArgumentNullException.ThrowIfNull(clause);
@@ -72,7 +69,6 @@ internal sealed record TypedWhen(string Field, ReadSource Source, WhenOperator O
     private static TypedOperand Operand(string text, decimal? number, ResolvedRead subject) =>
         new(text, number, number is null && subject.Field is { Type: FieldType.Date } ? IsoDate(text) : null);
 
-    // The date a Date field's operand names: yyyy-MM-dd and nothing else.
     public static DateOnly? IsoDate(string text) =>
         DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
 }

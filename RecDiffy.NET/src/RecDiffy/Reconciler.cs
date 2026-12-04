@@ -153,7 +153,6 @@ internal static class RunPipeline
     // path.
     // A blank cell reads as the empty text, so `"equals": ""` takes it, as a condition and a side-by-side filter read
     // the same cell (#337).
-    // A profile of format version 2 routes on the typed route its read contract holds, so a row is routed on the same reading of its field that a condition on it uses. Version 1 routes on the field's text at its scale.
     private static bool OnRoute(RouteDeclaration route, ConsolidatedRow row, IReadOnlyDictionary<string, FieldDeclaration> schema, TypedWhen? typed, bool version2) =>
         route.Rule switch
         {

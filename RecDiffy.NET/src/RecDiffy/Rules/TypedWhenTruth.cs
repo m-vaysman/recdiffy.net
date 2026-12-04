@@ -33,8 +33,6 @@ internal static class TypedWhenTruth
             _ => Truth.Unknown,
         };
 
-    // A route takes a row whose field holds the operand. A route that names the empty text takes a blank the source states, and
-    // a field that holds nothing for any other reason is on no route.
     public static bool Routes(TypedWhen route, RowContext row) =>
         row.Values.TryGetValue(route.Field, out var cell) && cell.IsNull is false
             ? Holds(route, cell, row)
@@ -61,26 +59,16 @@ internal static class TypedWhenTruth
 
     private static Truth Known(bool holds) => holds ? Truth.Yes : Truth.No;
 
-    private static bool Holds(TypedWhen when, CanonicalCell cell, RowContext row)
-    {
-        var found = false;
-        for (var index = 0; index < when.Operands.Length && found is false; index++)
-            found = Same(cell, when.Operands[index], row);
-        return when.Operator is WhenOperator.IsNot ? found is false : found;
-    }
+    private static bool Holds(TypedWhen when, CanonicalCell cell, RowContext row) =>
+        Matches(when, when.Operands.Any(operand => Same(cell, operand, row)));
 
-    private static bool HoldsText(TypedWhen when, string text)
-    {
-        var found = false;
-        for (var index = 0; index < when.Operands.Length && found is false; index++)
-            found = when.Operands[index] is { Number: null } operand && string.Equals(operand.Text, text, StringComparison.Ordinal);
-        return when.Operator is WhenOperator.IsNot ? found is false : found;
-    }
+    private static bool HoldsText(TypedWhen when, string text) =>
+        Matches(when, when.Operands.Any(operand => operand is { Number: null } && string.Equals(operand.Text, text, StringComparison.Ordinal)));
+
+    private static bool Matches(TypedWhen when, bool found) => when.Operator is WhenOperator.IsNot ? found is false : found;
 
     private static bool HoldsOnBlank(TypedWhen when) => HoldsText(when, "");
 
-    // A number is the same as a decimal cell of that value, a date as a date cell of that day, and text as the text of a
-    // Symbol, Identifier or Text cell, exactly. A cell of any other kind than the operand's is not the same.
     private static bool Same(CanonicalCell cell, TypedOperand operand, RowContext row) => cell.Type switch
     {
         FieldType.Decimal => operand.Number is { } number && cell.Number == number,

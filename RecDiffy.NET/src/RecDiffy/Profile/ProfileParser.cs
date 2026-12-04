@@ -242,11 +242,11 @@ internal static class ProfileParser
     private static IReadOnlyList<PathDeclaration> ReadPaths(ProfileNode root) =>
         [.. root.Get("paths").Items().Select(path => ReadPath(path, root.Get("formatVersion").Element.GetInt32() is 2))];
 
-    private static PathDeclaration ReadPath(ProfileNode path, bool combines) => new(
+    private static PathDeclaration ReadPath(ProfileNode path, bool versionTwo) => new(
         path.Get("id").Text(),
-        ReadRoute(path.Get("route"), combines),
-        path.TryGet("passes", out var passes) ? [.. passes.Items().Select(pass => ReadPass(pass, combines))] : [],
-        path.TryGet("diff", out var diff) ? ReadDiff(diff, combines) : null);
+        ReadRoute(path.Get("route"), versionTwo),
+        path.TryGet("passes", out var passes) ? [.. passes.Items().Select(pass => ReadPass(pass, versionTwo))] : [],
+        path.TryGet("diff", out var diff) ? ReadDiff(diff, versionTwo) : null);
 
     // Format version 2 reads a JSON number as the operand. Every other format version reads text only, and a number there is
     // reported and left out, as it always was.
@@ -286,18 +286,18 @@ internal static class ProfileParser
         _ => throw new ProfileCompileException([new ProfileError("ConserveToleranceNotNumber", $"conserveTolerance.{field} is not a number such as 0.01, or text such as \"0.01\".")]),
     };
 
-    private static DiffDeclaration ReadDiff(ProfileNode diff, bool combines) => new(
+    private static DiffDeclaration ReadDiff(ProfileNode diff, bool versionTwo) => new(
         diff.TryGet("fields", out var fields)
-            ? fields.Members().ToImmutableDictionary(property => property.Name, property => ReadFieldDiff(property.Value, combines), StringComparer.Ordinal)
+            ? fields.Members().ToImmutableDictionary(property => property.Name, property => ReadFieldDiff(property.Value, versionTwo), StringComparer.Ordinal)
             : ImmutableDictionary<string, FieldDiffDeclaration>.Empty);
 
     // The combine member is read only in a profile of format version 2. In version 1 it is an unknown member, reported and ignored.
-    private static FieldDiffDeclaration ReadFieldDiff(ProfileNode field, bool combines) => new(
-        field.TryGet("tolerance", out var tolerance) ? ReadTolerance(tolerance, combines) : new ToleranceDeclaration("Exact", null, null, null, null),
+    private static FieldDiffDeclaration ReadFieldDiff(ProfileNode field, bool versionTwo) => new(
+        field.TryGet("tolerance", out var tolerance) ? ReadTolerance(tolerance, versionTwo) : new ToleranceDeclaration("Exact", null, null, null, null),
         Optional(field, "attributed"),
-        field.TryGet("applicableWhen", out var when) ? ReadWhen(when, combines) : null)
+        field.TryGet("applicableWhen", out var when) ? ReadWhen(when, versionTwo) : null)
     {
-        Combine = combines ? Optional(field, "combine") : null,
+        Combine = versionTwo ? Optional(field, "combine") : null,
     };
 
     // Kind is the first hit among both bounds, absolute, relative, attributed, then days.

@@ -38,7 +38,6 @@ internal static class ProfilePlanBuilder
             [.. (consolidation?.Packages ?? []).Select(Package)]);
     }
 
-    // reads is the rule's entry in the compiled read contract, which only a format version 2 profile has.
     private static RulePlan Rule(CompiledRule compiled, RuleReads? reads)
     {
         var rule = compiled.Rule;
@@ -59,8 +58,6 @@ internal static class ProfilePlanBuilder
         };
     }
 
-    // A profile of format version 2 lists the source columns its resolved reads name, and the condition when that names a column.
-    // A name that is only a declared field is a field there, and no column of the same name is listed.
     private static KnownNames ColumnsRead(INormalizationRule rule, RuleCall call, RuleReads? reads) =>
         (Shipped(rule), reads) switch
         {
