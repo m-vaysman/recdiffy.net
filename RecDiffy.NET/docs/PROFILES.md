@@ -248,6 +248,14 @@ A condition is used by a rule's `when`, a field's `applicableWhen`, and a tolera
 - **The value read** is the field's canonical value when a rule has written it: a decimal as invariant text, a date as `yyyy-MM-dd`, an identifier as its value. Otherwise it is the raw column, trimmed. A null cell reads as null.
 - **A missing value** fails `equals` and `in`, and passes `notEquals`.
 - **Comparison is ordinal.**
+- **Format version 2 compares typed values.** An operand written without quotes is a number, and one written in quotes is text. `{ "field": "Quantity", "equals": 100 }` holds for a source value of `100`, `100.0` and `100.00`, on either side, because the field's value is compared as a number, not as its spelling. The subject decides which kind is allowed:
+  - A Decimal field takes a number. `"equals": "100"` is `QuotedNumberOperand`: write `100`, not `"100"`. A number with more decimal places than the field's scale can never equal a value of the field, so it is `OperandBeyondScale`.
+  - A Date field takes ISO text, `"2026-01-05"`, and is compared as a date. Anything else is `OperandNotDate`.
+  - A Symbol, Identifier or Text field, or a source column, takes text, compared exactly (a column is trimmed first). A number there is `NumberOperandOnTextSubject`, so `bond` still does not equal `Bond`.
+  - `""` names a blank for every subject, and every item of an `in` list follows these rules on its own.
+  - A condition on a field whose value is empty is unknown, not false, and the engine does not fall back to a source column of the same name. A diff condition that is unknown leaves the entry Unresolved with the cause `ApplicabilityUnknown`. A name is a declared field when one is declared, and otherwise a listed source column.
+  - A route's `equals` follows the same rule, so `route.byField` with `"equals": 100` routes a row holding `100.00`.
+  - A number operand in a document of any other format version is refused with `NumberOperandNeedsVersion2`; a version 1 profile with a quoted operand compiles, hashes and runs as it always did. In the plan and the profile hash, `100` and `100.00` are one operand, and a number is distinct from text of the same digits.
 
 ## `consolidation`: lifecycles and packages
 
@@ -513,6 +521,11 @@ Each error is a `ProfileError` with a `Code` and a `Message`. The message names 
 | `UnknownColumn` | A side that declares `sources.<side>.columns` names a source column that is neither a declared field nor listed. | Fix the spelling, or add the column to the side's `columns`. |
 | `OverlappingRoute` | Two paths' routes overlap. | Give each path a distinct route. |
 | `MultipleOperands` | A condition's `when` or `applicableWhen` declares two or more of `equals`, `notEquals` and `in`. | Give exactly one operand. |
+| `QuotedNumberOperand` | Format version 2: a condition or route operand on a Decimal field is written as text. | Write the number without quotes: `0`, not `"0"`. |
+| `NumberOperandOnTextSubject` | Format version 2: a number operand on a Symbol, Identifier or Text field, or a source column. | Write the operand as text in quotes. |
+| `OperandBeyondScale` | Format version 2: a number operand has more decimal places than its Decimal field's scale. | Use at most the field's scale of decimal places. |
+| `OperandNotDate` | Format version 2: an operand on a Date field is not ISO `yyyy-MM-dd` text. | Write the date as `"2026-01-05"`. |
+| `NumberOperandNeedsVersion2` | A document that is not format version 2 carries a number operand. | Write the operand as text, or set `"formatVersion": 2`. |
 | `LimitExceeded` | `maxGroupSize` is over 16, in `limits` or on a pass. | Use 16 or less. |
 
 When `date.parse` has a format with no year, compile stops at that error and reports nothing else. When two fields share a name, compile stops after the `DuplicateField` check and reports only `DuplicateField`, `UnsupportedFormat` and scale errors.

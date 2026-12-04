@@ -198,12 +198,35 @@ public static class ProfileWriter
         writer.WriteStartObject(name);
         writer.WriteString("field", when.Field);
         if (when.EqualsValue is { } equals)
-            writer.WriteString("equals", equals);
+            WriteOperand(writer, "equals", equals, when.Numbers?.EqualsValue);
         if (when.NotEquals is { } notEquals)
-            writer.WriteString("notEquals", notEquals);
+            WriteOperand(writer, "notEquals", notEquals, when.Numbers?.NotEquals);
         if (when.In is { } values)
-            WriteStrings(writer, "in", values);
+            WriteOperands(writer, "in", values, when.Numbers?.In);
         writer.WriteEndObject();
+    }
+
+    // An operand the profile wrote as a number is written as one, so a round trip keeps its kind.
+    private static void WriteOperand(Utf8JsonWriter writer, string name, string text, decimal? number)
+    {
+        if (number is { } value)
+            writer.WriteNumber(name, OperandNumbers.Normalized(value));
+        else
+            writer.WriteString(name, text);
+    }
+
+    private static void WriteOperands(Utf8JsonWriter writer, string name, IReadOnlyList<string> values, IReadOnlyList<decimal?>? numbers)
+    {
+        writer.WriteStartArray(name);
+        foreach (var (value, index) in values.Select((value, index) => (value, index)))
+        {
+            if (numbers is not null && index < numbers.Count && numbers[index] is { } number)
+                writer.WriteNumberValue(OperandNumbers.Normalized(number));
+            else
+                writer.WriteStringValue(value);
+        }
+
+        writer.WriteEndArray();
     }
 
     private static void WriteConsolidation(Utf8JsonWriter writer, IReadOnlyDictionary<string, ConsolidationSide> consolidation)
@@ -287,7 +310,7 @@ public static class ProfileWriter
         if (path.Route.Field is { } field)
             writer.WriteString("field", field);
         if (path.Route.EqualsValue is { } equals)
-            writer.WriteString("equals", equals);
+            WriteOperand(writer, "equals", equals, path.Route.EqualsNumber);
         writer.WriteEndObject();
         if (path.Passes.Count > 0)
         {

@@ -30,7 +30,7 @@ internal static class ResultBuilder
             for (var index = 0; index < jobs.Length; index++)
             {
                 cancellation.ThrowIfCancellationRequested();
-                var plan = DiffPlan.From(jobs[index].Path, profile.Document.Fields, profile.Document.Midpoint, profile.Attributions, evidenced);
+                var plan = DiffPlan.From(jobs[index].Path, profile.Document.Fields, profile.Document.Midpoint, profile.Attributions, evidenced, ReadsOf(profile, jobs[index].Path));
                 built[index] = Matched(jobs[index].Path, jobs[index].Group, plan, EqualByConstruction(jobs[index].Path, jobs[index].Group.PassId), use);
             }
         }
@@ -42,7 +42,7 @@ internal static class ResultBuilder
                 new ParallelOptions { MaxDegreeOfParallelism = degree, CancellationToken = cancellation },
                 index =>
                 {
-                    var plan = DiffPlan.From(jobs[index].Path, profile.Document.Fields, profile.Document.Midpoint, profile.Attributions, evidenced);
+                    var plan = DiffPlan.From(jobs[index].Path, profile.Document.Fields, profile.Document.Midpoint, profile.Attributions, evidenced, ReadsOf(profile, jobs[index].Path));
                     built[index] = Matched(jobs[index].Path, jobs[index].Group, plan, EqualByConstruction(jobs[index].Path, jobs[index].Group.PassId), use);
                 });
         }
@@ -111,6 +111,20 @@ internal static class ResultBuilder
             right);
     }
 
+    // The path's entry in the compiled read contract, which only a profile of format version 2 has.
+    private static PathReads? ReadsOf(CompiledProfile profile, PathDeclaration path)
+    {
+        if (profile.Reads is not { } contract)
+            return null;
+        for (var index = 0; index < profile.Document.Paths.Count; index++)
+        {
+            if (ReferenceEquals(profile.Document.Paths[index], path))
+                return contract.Paths[index];
+        }
+
+        return null;
+    }
+
     // Version 2: the plan one entry is compared under. The fields the committing pass matched on are marked as equal by
     // construction, and it knows what members that disagree on a text hold.
     private static DiffPlan ForEntry(DiffPlan plan, PathDeclaration path, CommittedMatch group, RowContext left, RowContext right)
@@ -128,7 +142,7 @@ internal static class ResultBuilder
     // the diff names the tolerance as the conserve tolerance. A field with no declared tolerance is compared as it was.
     private static DiffStep ConservedWithin(DiffStep step, IReadOnlyDictionary<string, decimal>? tolerances) =>
         tolerances is not null && tolerances.TryGetValue(step.Field.Name, out var absolute)
-            ? step with { Tolerance = new ToleranceDeclaration("Absolute", absolute, null, null, null), ConserveTolerance = true }
+            ? step with { Tolerance = new ToleranceDeclaration("Absolute", absolute, null, null, null), ToleranceTyped = null, ConserveTolerance = true }
             : step;
 
     // The trail key a person reads is the value form of the pass's key fields (#338, R2), never the encoded key.

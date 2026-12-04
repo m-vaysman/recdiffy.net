@@ -1,5 +1,6 @@
 using System.Globalization;
 using RecDiffy.Results;
+using RecDiffy.Rules;
 
 namespace RecDiffy;
 
@@ -97,11 +98,12 @@ internal static class RunPipeline
         var consolidatedRight = Consolidate(profile, "right", normalized.Right);
         var schema = profile.Document.Fields.ToDictionary(field => field.Name, StringComparer.Ordinal);
         var paths = profile.Document.Paths;
+        var routes = profile.Reads is { } contract ? contract.Paths.Select(path => path.RouteTyped).ToArray() : null;
         var routed = paths.Select(path => (
             Path: path,
             Match: CascadeMatcher.Run(
-                OnPath(consolidatedLeft, path, paths, schema),
-                OnPath(consolidatedRight, path, paths, schema),
+                OnPath(consolidatedLeft, path, paths, schema, routes),
+                OnPath(consolidatedRight, path, paths, schema, routes),
                 path.Passes,
                 profile.Document.Fields,
                 profile.Document.Limits,
@@ -126,19 +128,21 @@ internal static class RunPipeline
         IReadOnlyList<ConsolidatedRow> rows,
         PathDeclaration path,
         IReadOnlyList<PathDeclaration> paths,
-        IReadOnlyDictionary<string, FieldDeclaration> schema) =>
-        [.. rows.Where(row => ReferenceEquals(FirstPath(row, paths, schema), path))];
+        IReadOnlyDictionary<string, FieldDeclaration> schema,
+        IReadOnlyList<TypedWhen?>? routes) =>
+        [.. rows.Where(row => ReferenceEquals(FirstPath(row, paths, schema, routes), path))];
 
     // The first matching path wins. Two byField routes on different fields can both match, and compile accepts that.
     private static PathDeclaration? FirstPath(
         ConsolidatedRow row,
         IReadOnlyList<PathDeclaration> paths,
-        IReadOnlyDictionary<string, FieldDeclaration> schema)
+        IReadOnlyDictionary<string, FieldDeclaration> schema,
+        IReadOnlyList<TypedWhen?>? routes)
     {
-        foreach (var candidate in paths)
+        for (var index = 0; index < paths.Count; index++)
         {
-            if (OnRoute(candidate.Route, row, schema))
-                return candidate;
+            if (OnRoute(paths[index].Route, row, schema, routes?[index]))
+                return paths[index];
         }
 
         return null;
@@ -148,10 +152,12 @@ internal static class RunPipeline
     // path.
     // A blank cell reads as the empty text, so `"equals": ""` takes it, as a condition and a side-by-side filter read
     // the same cell (#337).
-    private static bool OnRoute(RouteDeclaration route, ConsolidatedRow row, IReadOnlyDictionary<string, FieldDeclaration> schema) =>
+    // A profile of format version 2 routes on the typed route its read contract holds, so a row is routed on the same reading of its field that a condition on it uses. Version 1 routes on the field's text at its scale.
+    private static bool OnRoute(RouteDeclaration route, ConsolidatedRow row, IReadOnlyDictionary<string, FieldDeclaration> schema, TypedWhen? typed) =>
         route.Rule switch
         {
             "route.all" => true,
+            "route.byField" when typed is not null => TypedWhenTruth.Routes(typed, row.Context),
             "route.byField" when route.Field is { } name && schema.TryGetValue(name, out var field) =>
                 (MatchKeys.ValueText(row.Context, field) ?? "") == route.EqualsValue,
             _ => false,

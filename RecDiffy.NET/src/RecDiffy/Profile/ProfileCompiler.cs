@@ -47,7 +47,7 @@ internal static class ProfileCompiler
         ProfileError[] errors = [.. formatErrors, .. duplicateErrors, .. scaleErrors, .. readings.Errors, .. sides.Values.SelectMany(side => side.Errors), .. pathErrors, .. packageErrors, .. consolidationErrors, .. conditionErrors, .. attributionErrors, .. columnErrors, .. StrictProfile.Errors(document, registry, sides), .. reads.Errors];
         return errors.Length == 0
             ? new CompileOutcome(
-                PlanHash.ForVersion2(new CompiledProfile(document.ProfileId, document.Version, document.FormatVersion, Hash(document), document, SideRules(sides, "left"), SideRules(sides, "right"))
+                PlanHash.ForVersion2(new CompiledProfile(document.ProfileId, document.Version, document.FormatVersion, Hash(document), document, Conditioned(SideRules(sides, "left"), reads.Contract?.Left), Conditioned(SideRules(sides, "right"), reads.Contract?.Right))
                 {
                     Reading = readings.Sides.ToImmutableDictionary(pair => pair.Key, pair => pair.Value.Stamp(), StringComparer.Ordinal),
                     Attributions = registry.Attributions,
@@ -243,12 +243,18 @@ internal static class ProfileCompiler
     private static bool RoutesOverlap(RouteDeclaration left, RouteDeclaration right) => (left.Rule, right.Rule) switch
     {
         ("route.all", _) or (_, "route.all") => true,
-        ("route.byField", "route.byField") => left.Field == right.Field && left.EqualsValue == right.EqualsValue,
+        ("route.byField", "route.byField") => left.Field == right.Field && left.EqualsValue == right.EqualsValue && left.EqualsNumber.HasValue == right.EqualsNumber.HasValue,
         _ => false,
     };
 
     private static IReadOnlyList<CompiledRule> SideRules(IReadOnlyDictionary<string, SideCompilation> sides, string name) =>
         sides.TryGetValue(name, out var side) ? side.Rules : [];
+
+    // A format version 2 rule runs its condition as the compiled read contract fixed it: its subject, and its operands as typed values.
+    private static IReadOnlyList<CompiledRule> Conditioned(IReadOnlyList<CompiledRule> rules, ImmutableArray<RuleReads>? reads) =>
+        reads is { } contract && contract.Length == rules.Count
+            ? [.. rules.Select((rule, index) => rule with { Typed = contract[index].Typed })]
+            : rules;
 
     private static string Hash(ProfileDocument document) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Canonical(document)))).ToLowerInvariant();
@@ -470,6 +476,9 @@ internal sealed record WriteSite(string Rule, WhenClause? When);
 
 internal sealed record CompiledRule(INormalizationRule Rule, WhenClause? When, RuleCall? Call = null)
 {
+    // Profile format version 2: the condition with its subject and operands fixed at compile. Null when the rule has none, and in format version 1.
+    public TypedWhen? Typed { get; init; }
+
     public string? Source => Call?.Strings.GetValueOrDefault("from");
 }
 

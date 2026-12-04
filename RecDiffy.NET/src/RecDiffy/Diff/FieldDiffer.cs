@@ -34,24 +34,42 @@ internal sealed class DiffPlan
     public static DiffPlan From(PathDeclaration path, IReadOnlyList<FieldDeclaration> fields, MidpointMode midpoint, AttributionRegistry attributions) =>
         From(path, fields, midpoint, attributions, false);
 
-    public static DiffPlan From(PathDeclaration path, IReadOnlyList<FieldDeclaration> fields, MidpointMode midpoint, AttributionRegistry attributions, bool evidenced) => new()
+    public static DiffPlan From(PathDeclaration path, IReadOnlyList<FieldDeclaration> fields, MidpointMode midpoint, AttributionRegistry attributions, bool evidenced) =>
+        From(path, fields, midpoint, attributions, evidenced, null);
+
+    // reads is the path's entry in the compiled read contract. A version 2 plan reads each condition as it fixes it.
+    public static DiffPlan From(PathDeclaration path, IReadOnlyList<FieldDeclaration> fields, MidpointMode midpoint, AttributionRegistry attributions, bool evidenced, PathReads? reads) => new()
     {
         Midpoint = midpoint,
         Evidenced = evidenced,
         Steps = [.. fields
             .Where(field => field.Role is FieldRole.Key or FieldRole.Economic)
-            .Select(field => Step(field, path, attributions))],
+            .Select(field => Step(field, path, attributions, evidenced ? (fields, reads) : null))],
     };
 
-    private static DiffStep Step(FieldDeclaration field, PathDeclaration path, AttributionRegistry attributions)
+    private static DiffStep Step(FieldDeclaration field, PathDeclaration path, AttributionRegistry attributions, (IReadOnlyList<FieldDeclaration> Fields, PathReads? Reads)? typing)
     {
         var declared = path.Diff?.Fields.TryGetValue(field.Name, out var diff) == true ? diff : null;
         var attribution = declared?.Attributed ?? declared?.Tolerance.Attributed;
-        return new DiffStep(field, declared?.Tolerance, attribution, attributions.Find(attribution), declared?.ApplicableWhen, Combine: declared?.Combine);
+        var compared = typing?.Reads?.Compared.GetValueOrDefault(field.Name);
+        return new DiffStep(field, declared?.Tolerance, attribution, attributions.Find(attribution), declared?.ApplicableWhen, Combine: declared?.Combine)
+        {
+            ApplicableTyped = typing is { } applicable ? compared?.ApplicableTyped ?? Typed(declared?.ApplicableWhen, applicable.Fields) : null,
+            ToleranceTyped = typing is { } granting ? compared?.ToleranceTyped ?? Typed(declared?.Tolerance.When, granting.Fields) : null,
+        };
     }
+
+    private static TypedWhen? Typed(WhenClause? when, IReadOnlyList<FieldDeclaration> fields) =>
+        when is null ? null : TypedWhen.FromSchema(when, fields);
 }
 
-internal sealed record DiffStep(FieldDeclaration Field, ToleranceDeclaration? Tolerance, string? Attribution, IAttribution? Formula, WhenClause? ApplicableWhen, bool ByConstruction = false, bool NotCombined = false, string? Combine = null, bool ConserveTolerance = false);
+internal sealed record DiffStep(FieldDeclaration Field, ToleranceDeclaration? Tolerance, string? Attribution, IAttribution? Formula, WhenClause? ApplicableWhen, bool ByConstruction = false, bool NotCombined = false, string? Combine = null, bool ConserveTolerance = false)
+{
+    // Profile format version 2: ApplicableWhen and the tolerance's When as the run reads them, with their subject and operands fixed. Null when there is none, and in format version 1.
+    public TypedWhen? ApplicableTyped { get; init; }
+
+    public TypedWhen? ToleranceTyped { get; init; }
+}
 
 // What comparing one pair found: the differences, the compared fields that are not plain agreements, and how many fields were measured.
 internal readonly record struct Examination(FieldDiff[] Diffs, ImmutableArray<FieldEvidence> Evidence, int Measured)

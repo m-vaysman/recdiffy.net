@@ -1094,6 +1094,7 @@ RecDiffy.RouteDeclaration :: method public override string ToString()
 RecDiffy.RouteDeclaration :: method public static bool op_Equality(RecDiffy.RouteDeclaration? left, RecDiffy.RouteDeclaration? right)
 RecDiffy.RouteDeclaration :: method public static bool op_Inequality(RecDiffy.RouteDeclaration? left, RecDiffy.RouteDeclaration? right)
 RecDiffy.RouteDeclaration :: method public void Deconstruct(out string Rule, out string? Field, out string? EqualsValue)
+RecDiffy.RouteDeclaration :: property public decimal? EqualsNumber { get; init; }
 RecDiffy.RouteDeclaration :: property public string Rule { get; init; }
 RecDiffy.RouteDeclaration :: property public string? EqualsValue { get; init; }
 RecDiffy.RouteDeclaration :: property public string? Field { get; init; }
@@ -1335,8 +1336,22 @@ RecDiffy.WhenClause :: method public static bool MutuallyExclusive(RecDiffy.When
 RecDiffy.WhenClause :: method public static bool op_Equality(RecDiffy.WhenClause? left, RecDiffy.WhenClause? right)
 RecDiffy.WhenClause :: method public static bool op_Inequality(RecDiffy.WhenClause? left, RecDiffy.WhenClause? right)
 RecDiffy.WhenClause :: method public void Deconstruct(out string Field, out string? EqualsValue, out string? NotEquals, out System.Collections.Generic.IReadOnlyList<string>? In)
+RecDiffy.WhenClause :: property public RecDiffy.WhenNumbers? Numbers { get; init; }
 RecDiffy.WhenClause :: property public System.Collections.Generic.IReadOnlyList<string>? In { get; init; }
 RecDiffy.WhenClause :: property public string Field { get; init; }
 RecDiffy.WhenClause :: property public string? EqualsValue { get; init; }
 RecDiffy.WhenClause :: property public string? NotEquals { get; init; }
 RecDiffy.WhenClause :: type public sealed class implements System.IEquatable<RecDiffy.WhenClause>
+RecDiffy.WhenNumbers :: constructor public (decimal? EqualsValue, decimal? NotEquals, System.Collections.Generic.IReadOnlyList<decimal?>? In)
+RecDiffy.WhenNumbers :: method public RecDiffy.WhenNumbers <Clone>$()
+RecDiffy.WhenNumbers :: method public bool Equals(RecDiffy.WhenNumbers? other)
+RecDiffy.WhenNumbers :: method public override bool Equals(object? obj)
+RecDiffy.WhenNumbers :: method public override int GetHashCode()
+RecDiffy.WhenNumbers :: method public override string ToString()
+RecDiffy.WhenNumbers :: method public static bool op_Equality(RecDiffy.WhenNumbers? left, RecDiffy.WhenNumbers? right)
+RecDiffy.WhenNumbers :: method public static bool op_Inequality(RecDiffy.WhenNumbers? left, RecDiffy.WhenNumbers? right)
+RecDiffy.WhenNumbers :: method public void Deconstruct(out decimal? EqualsValue, out decimal? NotEquals, out System.Collections.Generic.IReadOnlyList<decimal?>? In)
+RecDiffy.WhenNumbers :: property public System.Collections.Generic.IReadOnlyList<decimal?>? In { get; init; }
+RecDiffy.WhenNumbers :: property public decimal? EqualsValue { get; init; }
+RecDiffy.WhenNumbers :: property public decimal? NotEquals { get; init; }
+RecDiffy.WhenNumbers :: type public sealed class implements System.IEquatable<RecDiffy.WhenNumbers>

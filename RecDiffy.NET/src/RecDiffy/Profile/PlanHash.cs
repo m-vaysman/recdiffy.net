@@ -1,4 +1,5 @@
 using RecDiffy.Results;
+using RecDiffy.Rules;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -98,7 +99,9 @@ internal static class PlanHash
 
     private static IEnumerable<string> PathLines(PathPlan path)
     {
-        yield return Line("path", path.Id, path.Route.Rule, path.Route.Field, path.Route.EqualsValue);
+        yield return path.Route.EqualsNumber is null
+            ? Line("path", path.Id, path.Route.Rule, path.Route.Field, path.Route.EqualsValue)
+            : Line("path", path.Id, path.Route.Rule, path.Route.Field, path.Route.EqualsValue, "number");
         if (path.RouteRead is { } routeRead)
             yield return ReadLine("route-read", null, routeRead);
         foreach (var pass in path.Passes)
@@ -131,27 +134,34 @@ internal static class PlanHash
         }
     }
 
-    // An empty operand is a blank check, so it is written apart from a missing one. An in list is a set.
+    // An empty operand is a blank check, so it is written apart from a missing one. An in list is a set. An operand the profile
+    // wrote as a number is written apart from text of the same digits, and 100 and 100.00 are one number.
     private static string? When(string label, WhenClause? when) =>
         when is null
             ? null
             : Delimited.Concat('|', [
                 Escape(label),
                 Escape(when.Field),
-                Operand(when.EqualsValue),
-                Operand(when.NotEquals),
+                Operand(when.EqualsValue, when.Numbers?.EqualsValue),
+                Operand(when.NotEquals, when.Numbers?.NotEquals),
                 when.In switch
                 {
                     null => "",
                     [] => @"\-",
-                    var values => Delimited.Concat(',', values.Order(StringComparer.Ordinal).Select(Operand)),
+                    var values => Delimited.Concat(',', values
+                        .Select((value, index) => (Value: value, Number: TypedWhen.NumberAt(when.Numbers?.In, index)))
+                        .OrderBy(item => item.Value, StringComparer.Ordinal)
+                        .ThenBy(item => item.Number is not null)
+                        .Select(item => Operand(item.Value, item.Number))),
                 },
             ]);
 
-    private static string Operand(string? value) => value switch
+    // Escape doubles every backslash, so a backslash followed by N stands for nothing else.
+    private static string Operand(string? value, decimal? number) => (value, number) switch
     {
-        null => "",
-        "" => @"\0",
+        (_, { } numeric) => @"\N" + OperandNumbers.Text(numeric),
+        (null, _) => "",
+        ("", _) => @"\0",
         _ => Escape(value),
     };
 

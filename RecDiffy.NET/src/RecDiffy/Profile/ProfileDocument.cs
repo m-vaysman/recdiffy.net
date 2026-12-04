@@ -1,9 +1,14 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace RecDiffy;
 
 public sealed record WhenClause(string Field, string? EqualsValue, string? NotEquals, IReadOnlyList<string>? In)
 {
+    /// <summary>Format version 2 only: which operands the profile wrote as JSON numbers, and their values. A number operand's text in <see cref="EqualsValue"/>, <see cref="NotEquals"/> or <see cref="In"/> is its invariant decimal text, so 100 and 100.00 are one operand. Null when every operand is text, and always null in any other format version.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WhenNumbers? Numbers { get; init; }
+
     // Different fields are never exclusive, and an in list is never exclusive.
     // Equals and not-equals exclude each other only when they name the same text.
     public static bool MutuallyExclusive(WhenClause? left, WhenClause? right) => (left, right) switch
@@ -16,6 +21,9 @@ public sealed record WhenClause(string Field, string? EqualsValue, string? NotEq
         _ => false,
     };
 }
+
+/// <summary>The operands of a <see cref="WhenClause"/> that the profile wrote as JSON numbers, as the decimals they are. A null entry is an operand that is text, or that the clause does not have. <see cref="In"/> is in the order of the clause's in list.</summary>
+public sealed record WhenNumbers(decimal? EqualsValue, decimal? NotEquals, IReadOnlyList<decimal?>? In);
 
 public sealed record FieldDeclaration(string Name, FieldType Type, FieldRole Role, int Scale);
 
@@ -32,7 +40,12 @@ public sealed record NormalizationSide(
     IReadOnlyList<RuleCall> Derive,
     IReadOnlyList<RuleCall> Validate);
 
-public sealed record RouteDeclaration(string Rule, string? Field, string? EqualsValue);
+public sealed record RouteDeclaration(string Rule, string? Field, string? EqualsValue)
+{
+    /// <summary>Format version 2 only: the value of <see cref="EqualsValue"/> when the profile wrote it as a JSON number, so that 100 and 100.00 are one operand. Null when it is text, and always null in any other format version.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? EqualsNumber { get; init; }
+}
 
 public sealed record PassDeclaration(
     string Id,
