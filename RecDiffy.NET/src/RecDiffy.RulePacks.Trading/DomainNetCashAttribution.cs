@@ -3,8 +3,8 @@ using RecDiffy.Results;
 
 namespace RecDiffy.RulePacks.Trading;
 
-// Replaced by AcceptedTermsNetCashAttribution: takes the asset class and side from one row, prices an empty asset class per unit, and reads a missing accrued or fee as zero. See product issue 73.
-[Obsolete("Replaced by AcceptedTermsNetCashAttribution: takes the asset class and side from one row, prices an empty asset class per unit, and reads a missing accrued or fee as zero. See product issue 73.")]
+// Replaced by AcceptedTermsNetCashAttribution: takes the asset class and side from one row, prices an empty asset class per unit, and reads a missing accrued or fee as zero. Format version 1 still runs this arithmetic, through AcceptedTermsNetCashAttribution, so do not delete this type while format version 1 exists. See product issue 73.
+[Obsolete("Replaced by AcceptedTermsNetCashAttribution: takes the asset class and side from one row, prices an empty asset class per unit, and reads a missing accrued or fee as zero. Format version 1 still runs this arithmetic, through AcceptedTermsNetCashAttribution, so do not delete this type while format version 1 exists. See product issue 73.")]
 internal sealed class DomainNetCashAttribution : IAttribution
 {
     private static readonly string[] NetCashRoots = ["Quantity", "Price", "Accrued", "Fees"];
