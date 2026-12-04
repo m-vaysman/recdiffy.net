@@ -33,11 +33,12 @@ internal static class TypedWhenTruth
             _ => Truth.Unknown,
         };
 
-    // A route takes a row whose field holds the operand. A field that holds nothing is taken only by a route that names the empty text.
+    // A route takes a row whose field holds the operand. A route that names the empty text takes a blank the source states, and
+    // a field that holds nothing for any other reason is on no route.
     public static bool Routes(TypedWhen route, RowContext row) =>
         row.Values.TryGetValue(route.Field, out var cell) && cell.IsNull is false
             ? Holds(route, cell, row)
-            : route.NamesEmpty;
+            : route.NamesEmpty && row.EmptyReasonOf(route.Field) is EmptyReason.BlankInSource;
 
     private static Truth OfField(TypedWhen when, RowContext row)
     {
