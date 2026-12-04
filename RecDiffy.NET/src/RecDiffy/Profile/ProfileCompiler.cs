@@ -35,7 +35,7 @@ internal static class ProfileCompiler
             : document.Normalization.Keys.Concat(["left", "right"]).Distinct(StringComparer.Ordinal);
         var sides = sideNames.ToImmutableDictionary(
             name => name,
-            name => CompileSide(name, document.Normalization.GetValueOrDefault(name) ?? new NormalizationSide([], [], [], []), schema, Settings(document.Midpoint, readings, name, document.FormatVersion is 2), registry),
+            name => CompileSide(name, document.Normalization.GetValueOrDefault(name) ?? new NormalizationSide([], [], [], []), schema, Settings(document.Midpoint, readings, name, document.FormatVersion is 2) with { Columns = StrictProfile.Columns(document, name) }, registry),
             StringComparer.Ordinal);
         var pathErrors = ValidatePaths(document, schema, sides);
         var packageErrors = ValidatePackages(document);
@@ -43,13 +43,15 @@ internal static class ProfileCompiler
         var conditionErrors = ValidateConditions(document);
         var attributionErrors = AttributionValidation.Validate(document, schema, registry.Attributions);
         var columnErrors = SourceColumnCheck.Validate(document);
-        ProfileError[] errors = [.. formatErrors, .. duplicateErrors, .. scaleErrors, .. readings.Errors, .. sides.Values.SelectMany(side => side.Errors), .. pathErrors, .. packageErrors, .. consolidationErrors, .. conditionErrors, .. attributionErrors, .. columnErrors, .. StrictProfile.Errors(document, registry, sides)];
+        var reads = StrictProfile.Reads(document, registry, sides);
+        ProfileError[] errors = [.. formatErrors, .. duplicateErrors, .. scaleErrors, .. readings.Errors, .. sides.Values.SelectMany(side => side.Errors), .. pathErrors, .. packageErrors, .. consolidationErrors, .. conditionErrors, .. attributionErrors, .. columnErrors, .. StrictProfile.Errors(document, registry, sides), .. reads.Errors];
         return errors.Length == 0
             ? new CompileOutcome(
                 PlanHash.ForVersion2(new CompiledProfile(document.ProfileId, document.Version, document.FormatVersion, Hash(document), document, SideRules(sides, "left"), SideRules(sides, "right"))
                 {
                     Reading = readings.Sides.ToImmutableDictionary(pair => pair.Key, pair => pair.Value.Stamp(), StringComparer.Ordinal),
                     Attributions = registry.Attributions,
+                    Reads = reads.Contract,
                 }),
                 [])
             : new CompileOutcome(null, errors);
@@ -517,6 +519,9 @@ public sealed class CompiledProfile
     public IReadOnlyDictionary<string, SideReading> Reading { get; internal init; } = ImmutableDictionary<string, SideReading>.Empty;
 
     internal AttributionRegistry Attributions { get; init; } = AttributionRegistry.Empty;
+
+    // Format version 2: what every condition, rule argument and attribution reads, decided at compile. Null in format version 1.
+    internal ReadContract? Reads { get; init; }
 
     /// <summary>What this profile will run, read from the compiled model: each side's rules, consolidation and declared columns, and each path's passes and compared fields.</summary>
     public ProfilePlan Plan => _plan.Value;

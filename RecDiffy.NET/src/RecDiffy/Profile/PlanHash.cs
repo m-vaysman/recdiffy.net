@@ -9,6 +9,8 @@ namespace RecDiffy;
 // to the same plan hash the same, whatever their member order, white space, or defaulted members. A text that compiles
 // to another plan hashes differently. The profile id and version are names for people; they are not part of what runs, so
 // they are not part of this hash. The hash of a version 1 profile is not computed here and does not change.
+// What each condition, rule argument and attribution reads is part of what runs, so each read the plan records adds a line.
+// Only a version 2 plan records reads, so the lines of a version 1 plan are the ones it always had.
 internal static class PlanHash
 {
     public static CompiledProfile ForVersion2(CompiledProfile compiled) =>
@@ -17,6 +19,7 @@ internal static class PlanHash
             {
                 Reading = compiled.Reading,
                 Attributions = compiled.Attributions,
+                Reads = compiled.Reads,
             }
             : compiled;
 
@@ -79,6 +82,12 @@ internal static class PlanHash
         yield return Line("rule", side, rule.RuleId, rule.Phase.ToString());
         if (When("when", rule.Condition) is { } when)
             yield return when;
+        if (rule.ConditionRead is { } conditionRead)
+            yield return ReadLine("when-read", null, conditionRead);
+        foreach (var read in rule.Reads ?? [])
+            yield return ReadLine("read", read.Argument, read.Read);
+        if (rule is not { WritesType: null, WritesNumber: null })
+            yield return Line("writes", rule.WritesType?.ToString(), rule.WritesNumber?.ToString());
         foreach (var pair in rule.Call.Strings.OrderBy(pair => pair.Key, StringComparer.Ordinal))
             yield return Line("arg", pair.Key, pair.Value);
         foreach (var pair in rule.Call.Lists.OrderBy(pair => pair.Key, StringComparer.Ordinal))
@@ -90,6 +99,8 @@ internal static class PlanHash
     private static IEnumerable<string> PathLines(PathPlan path)
     {
         yield return Line("path", path.Id, path.Route.Rule, path.Route.Field, path.Route.EqualsValue);
+        if (path.RouteRead is { } routeRead)
+            yield return ReadLine("route-read", null, routeRead);
         foreach (var pass in path.Passes)
         {
             yield return Line("pass", pass.Id, pass.Pass, pass.Many?.ToString(), Text(pass.MaxGroupSize));
@@ -111,6 +122,12 @@ internal static class PlanHash
                 yield return applicable;
             if (compared.Combine is { } combine)
                 yield return Line("combine", compared.Field.Name, combine);
+            if (compared.ToleranceWhenRead is { } toleranceWhenRead)
+                yield return ReadLine("tolerance-when-read", null, toleranceWhenRead);
+            if (compared.ApplicableWhenRead is { } applicableRead)
+                yield return ReadLine("applicable-read", null, applicableRead);
+            foreach (var input in compared.AttributionInputs ?? [])
+                yield return ReadLine("input", input.Role.ToString(), input.Read);
         }
     }
 
@@ -137,6 +154,10 @@ internal static class PlanHash
         "" => @"\0",
         _ => Escape(value),
     };
+
+    // One read: the argument or role that names it, whether it is a column or a field, its name, and the field's type and scale.
+    private static string ReadLine(string label, string? qualifier, ReadPlan read) =>
+        Line(label, qualifier, read.Source.ToString(), read.Name, read.Type?.ToString(), read.Scale is { } scale ? Text(scale) : "");
 
     private static string Escape(string value) => Delimited.Escape(value);
 

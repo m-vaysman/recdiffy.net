@@ -440,6 +440,12 @@ Set `"formatVersion": 2` for a strict profile. Version 1 compiles and hashes exa
 - **Rule arguments are checked** for a rule that declares them (every core and trading rule): `UnknownArgument` for a name the rule does not read, and `InvalidParameter` for a value of the wrong kind (text, list or object). A rule that declares nothing is not checked.
 - **`MissingScale`:** a Decimal that is compared (Key or Economic) or conserved by a group pass must write `scale`. Version 1 reads a missing scale as 0.
 - **`MissingColumns`:** each side must list `sources.<side>.columns`. `UnknownColumn` also applies when a diff condition names a column that only one side lists.
+- **What each name reads is decided at compile and listed in the plan.** A rule `when`, a diff condition and a route name the declared field when there is one, and otherwise the listed column. A rule argument names what its rule declares:
+  - A source column: `from` of every core rule. A declared field of that name is not enough, so a `from` the side does not list is `UnknownColumn`.
+  - A declared field: `formatBy` of `date.parse`, `fields` of `required.present`, `asset` of `side.resolve`.
+  - The column when the side lists it, and otherwise the declared field: `from` of `quantity.absolute`, `price.from32nds`, `party.resolveLei` and `party.resolveAlias`; `code`, `quantity` and `perspective` of `side.resolve`; `perspective` of `cash.toPerspective`. When it is the field, an earlier rule of the side must write it, or compile fails with `FieldReadBeforeWrite`.
+  - A name the rule reads by default, such as `Reporting_Perspective` for `side.resolve` with `invertWhen`, is checked like a written one.
+  - `CompiledProfile.Plan` lists every read: `ConditionRead`, `Reads`, `WritesType` and `WritesNumber` of a rule, `RouteRead` of a path, and `ApplicableWhenRead`, `ToleranceWhenRead` and `AttributionInputs` of a compared field. They are null in version 1, whose plan and hash are unchanged. The version 2 hash covers them.
 - **Rules state what they write:**
   - `FieldNotProduced` for any Key or Economic field that a side does not write.
   - `WritesOwnInput` when a rule that does not rewrite its input writes the field it reads.
