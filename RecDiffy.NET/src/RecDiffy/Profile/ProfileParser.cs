@@ -235,9 +235,9 @@ internal static class ProfileParser
 
     // The text of a number operand is its invariant decimal text with no trailing zeros, so 100 and 100.00 are one operand.
     private static (string? Text, decimal? Number) NumberOperand(ProfileNode node) =>
-        node.Element.TryGetDecimal(out var number)
+        node.Element.TryGetDecimal(out var number) && OperandNumbers.HoldsExactly(node.Element.GetRawText(), number)
             ? (OperandNumbers.Text(number), OperandNumbers.Normalized(number))
-            : throw new ProfileCompileException([new ProfileError("OperandNotDecimal", $"{node.Path}: {node.Element.GetRawText()} is a number that a decimal cannot hold. Write a number of at most 28 digits.")]);
+            : throw new ProfileCompileException([new ProfileError("OperandNotDecimal", $"{node.Path}: {node.Element.GetRawText()} is a number that a decimal cannot hold exactly. Write a number of at most 28 significant digits.")]);
 
     private static IReadOnlyList<PathDeclaration> ReadPaths(ProfileNode root) =>
         [.. root.Get("paths").Items().Select(path => ReadPath(path, root.Get("formatVersion").Element.GetInt32() is 2))];
