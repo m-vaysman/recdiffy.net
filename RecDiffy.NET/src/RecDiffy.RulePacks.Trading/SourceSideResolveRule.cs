@@ -64,10 +64,10 @@ internal sealed class SourceSideResolveRule(
     private RowContext FromEither(RowContext row) =>
         Resolve(
             row,
-            Stated(SourceInputs.LegacyText(row, codeName)),
-            NumberInput.Of(SourceInputs.LegacyNumber(row, quantityName, format)),
+            Stated(SourceInputs.LegacyText(row, codeName, readings)),
+            NumberInput.Of(SourceInputs.LegacyNumber(row, quantityName, format, readings)),
             Stated(row.Display(assetName)),
-            invertWhen is null ? TextInput.Blank : Stated(SourceInputs.LegacyText(row, perspectiveName)));
+            invertWhen is null ? TextInput.Blank : Stated(SourceInputs.LegacyText(row, perspectiveName, readings)));
 
     private static TextInput Stated(string? text) => text is null ? TextInput.Blank : TextInput.Of(text);
 

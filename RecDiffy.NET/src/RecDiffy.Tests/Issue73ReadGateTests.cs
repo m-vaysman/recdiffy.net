@@ -11,6 +11,18 @@ public class Issue73ReadGateTests
 {
     private static readonly Regex Call = new(@"\b(?:WhenMatcher|WhenTruth)\.[A-Z]", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(5));
 
+    private static readonly Regex LegacyCall = new(@"\bSourceInputs\.Legacy(?:Text|Number)\(", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(5));
+
+    private static readonly Regex LegacyCallWithCompiledRead = new(@"\bSourceInputs\.Legacy(?:Text|Number)\((?:[^()]|\([^()]*\))*,\s*(?:read|readings)\)", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(5));
+
+    // The three format version 1 arms of the replaced trading rules. Each passes the rule's compiled read, which is null on that arm, and the copy throws when it is not.
+    private static readonly string[] LegacyReadCallers =
+    [
+        "RecDiffy.RulePacks.Trading/SourceCashToPerspectiveRule.cs",
+        "RecDiffy.RulePacks.Trading/SourcePartyLookup.cs",
+        "RecDiffy.RulePacks.Trading/SourceSideResolveRule.cs",
+    ];
+
     // Format version 1 only. Version 2 runs the typed conditions, which the compiled profile builds once.
     private static readonly string[] FormatOneOnly =
     [
@@ -61,6 +73,27 @@ public class Issue73ReadGateTests
         var gone = FormatOneOnly.Concat(ObsoleteOnly).Concat(OpenInFormatTwo).Where(file => callers.Contains(file) is false).ToArray();
 
         Assert.True(gone.Length == 0, "No longer a caller, so remove it from the list: " + string.Join(", ", gone));
+    }
+
+    [Fact]
+    public void Every_caller_of_the_copy_of_the_text_matching_read_is_named_here()
+    {
+        var found = Sources()
+            .Where(file => LegacyCall.IsMatch(file.Text))
+            .Select(file => file.Relative)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(LegacyReadCallers.Order(StringComparer.Ordinal).ToArray(), found, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Every_call_of_the_copy_of_the_text_matching_read_passes_the_compiled_read_of_its_rule()
+    {
+        var calls = Sources().Where(file => LegacyReadCallers.Contains(file.Relative, StringComparer.Ordinal)).ToArray();
+
+        Assert.Equal(LegacyReadCallers.Length, calls.Length);
+        Assert.All(calls, file => Assert.Equal(LegacyCall.Matches(file.Text).Count, LegacyCallWithCompiledRead.Matches(file.Text).Count));
     }
 
     [Fact]

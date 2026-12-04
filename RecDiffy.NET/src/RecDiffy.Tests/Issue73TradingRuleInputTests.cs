@@ -119,7 +119,7 @@ public class Issue73TradingRuleInputTests
 
         var row = Apply(rule, WithEmpty(Row(("Qty", "5")), "Code", FieldType.Symbol, held));
 
-        AssertUnknown(row, "Side", EmptyReason.ConditionUnknown);
+        AssertUnknown(row, "Side", held);
         Assert.Empty(row.Diagnostics);
     }
 
@@ -130,7 +130,7 @@ public class Issue73TradingRuleInputTests
 
         var row = Apply(rule, Row(("Qty", "5")));
 
-        AssertUnknown(row, "Side", EmptyReason.ConditionUnknown);
+        AssertUnknown(row, "Side", EmptyReason.NeverWritten);
         Assert.Empty(row.Diagnostics);
     }
 
@@ -290,7 +290,7 @@ public class Issue73TradingRuleInputTests
 
         var result = Apply(rule, row);
 
-        AssertUnknown(result, "NetCash", EmptyReason.ConditionUnknown);
+        AssertUnknown(result, "NetCash", held);
     }
 
     [Fact]
@@ -346,7 +346,7 @@ public class Issue73TradingRuleInputTests
         var blank = Apply(rule, WithEmpty(Row(("Name", "x")), "LeiF", FieldType.Symbol, EmptyReason.BlankInSource));
 
         AssertUnknown(unknown, "Counterparty", EmptyReason.ConditionUnknown);
-        AssertUnknown(never, "Counterparty", EmptyReason.ConditionUnknown);
+        AssertUnknown(never, "Counterparty", EmptyReason.NeverWritten);
         Assert.False(blank.Values.ContainsKey("Counterparty"));
         Assert.Empty(unknown.Diagnostics);
     }
