@@ -7,24 +7,6 @@ using RecDiffy.Results;
 
 namespace RecDiffy.PublicDataDemo;
 
-/// <summary>One symbol's line in FINRA's consolidated NMS short-sale volume file.</summary>
-public sealed record ConsolidatedLine(string Symbol, decimal Short, decimal ShortExempt, decimal Total, string Markets);
-
-/// <summary>One symbol's line in one trade reporting facility's short-sale volume file.</summary>
-public sealed record FacilityLine(string Facility, string Symbol, decimal Short, decimal ShortExempt, decimal Total);
-
-/// <summary>One trading day: the consolidated file, the facility files, and how many files' trailer counts matched their rows.</summary>
-internal sealed record FinraDay(DateOnly Date, ImmutableArray<ConsolidatedLine> Consolidated, ImmutableArray<FacilityLine> Facilities, int Files, int TrailersAgreeing);
-
-/// <summary>One parsed file: its data rows and the record count on its last line, when it has one.</summary>
-internal sealed record FinraFile(ImmutableArray<string[]> Rows, int? Trailer);
-
-/// <summary>The newest FINRA day and its result, which the FINRA tab shows in full.</summary>
-internal sealed record FinraLatest(FinraDay Day, RecResult<ConsolidatedLine, FacilityLine> Result);
-
-/// <summary>One day's run, kept for the history grid after the day's result is dropped.</summary>
-internal sealed record FinraRun(DateOnly Date, int Symbols, int FacilityRows, RunSummary Summary, TimeSpan Elapsed);
-
 /// <summary>
 /// FINRA's Reg SHO daily short-sale volume: the consolidated NMS file should equal, symbol by symbol, the sum of the
 /// trade reporting facility files. FORF (OTC) is not part of the consolidated file, so it is not read.

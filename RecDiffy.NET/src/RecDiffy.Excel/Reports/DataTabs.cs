@@ -244,5 +244,3 @@ internal static class DataTabs
             .Widths([24, 90, 40]);
     }
 }
-
-internal sealed record SideBySideBlock(string Currency, string Measure, IReadOnlyList<SideBySideLine> Lines);

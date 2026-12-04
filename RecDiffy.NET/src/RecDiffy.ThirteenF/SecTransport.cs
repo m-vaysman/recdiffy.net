@@ -5,56 +5,6 @@ using System.Text;
 
 namespace RecDiffy.ThirteenF;
 
-internal static class SecSharedHttp
-{
-    private static readonly SocketsHttpHandler Handler = new()
-    {
-        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
-    };
-
-    public static readonly HttpClient Client = new(Handler, disposeHandler: false)
-    {
-        Timeout = TimeSpan.FromSeconds(60),
-    };
-}
-
-internal sealed class SecThrottle(TimeProvider timeProvider, TimeSpan minInterval)
-{
-    public static readonly SecThrottle ProcessDefault = new(TimeProvider.System, TimeSpan.FromMilliseconds(125));
-
-    private readonly Lock _gate = new();
-    private DateTimeOffset _nextSlotUtc = DateTimeOffset.MinValue;
-
-    public ValueTask WaitTurnAsync(CancellationToken ct)
-    {
-        ct.ThrowIfCancellationRequested();
-        TimeSpan delay;
-        lock (_gate)
-        {
-            var now = timeProvider.GetUtcNow();
-            var slot = now >= _nextSlotUtc ? now : _nextSlotUtc;
-            _nextSlotUtc = slot + minInterval;
-            delay = slot - now;
-        }
-
-        return delay > TimeSpan.Zero
-            ? new ValueTask(Task.Delay(delay, timeProvider, ct))
-            : ValueTask.CompletedTask;
-    }
-}
-
-internal sealed class SecResponseCache
-{
-    public static readonly SecResponseCache ProcessDefault = new();
-
-    private readonly ConcurrentDictionary<string, byte[]> _entries = new(StringComparer.Ordinal);
-
-    public bool TryGet(Uri uri, out byte[] bytes) => _entries.TryGetValue(uri.AbsoluteUri, out bytes!);
-
-    public void Store(Uri uri, byte[] bytes) => _entries[uri.AbsoluteUri] = bytes;
-}
-
 internal sealed class SecTransport(HttpClient httpClient, string userAgent, SecThrottle throttle, SecResponseCache cache)
 {
     public string UserAgent => userAgent;

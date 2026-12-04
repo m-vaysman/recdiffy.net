@@ -126,5 +126,3 @@ internal static class ProfileValidation
 
     private static string Text(int value) => value.ToString(CultureInfo.InvariantCulture);
 }
-
-internal sealed record ProfileCheckOutcome(ProfileDocument Document, IReadOnlyList<ProfileProblem> Problems);

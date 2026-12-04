@@ -94,6 +94,3 @@ public class OneToOneScalingTests
         }
         """;
 }
-
-[CollectionDefinition(nameof(TimingCollection), DisableParallelization = true)]
-public sealed class TimingCollection;

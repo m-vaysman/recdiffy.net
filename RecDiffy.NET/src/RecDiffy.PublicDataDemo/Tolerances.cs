@@ -3,9 +3,6 @@ using RecDiffy.Results;
 
 namespace RecDiffy.PublicDataDemo;
 
-/// <summary>One run of the Treasury reconciliation at one tolerance.</summary>
-internal sealed record ToleranceRun(decimal Tolerance, RunSummary Summary, int TotalBreaks, int SplitBreaks);
-
 /// <summary>
 /// The same Treasury data at several tolerances: too tight and rounding shows up as breaks, too loose and real breaks
 /// disappear. The tab also finds the smallest tolerance at which every day's total ties.

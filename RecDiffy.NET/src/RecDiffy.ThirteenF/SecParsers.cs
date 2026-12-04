@@ -6,59 +6,6 @@ using System.Xml.Linq;
 
 namespace RecDiffy.ThirteenF;
 
-internal enum AmendmentKind
-{
-    None,
-    Restatement,
-    NewHoldings,
-}
-
-internal sealed record MasterIndexEntry(string Cik, string Name, DateOnly Filed);
-
-internal sealed record SubmissionsArchiveFile(string Name, DateOnly? FilingFrom, DateOnly? FilingTo);
-
-internal sealed record SubmissionFiling(
-    string AccessionNumber,
-    DateOnly PeriodOfReport,
-    DateOnly Filed,
-    string AcceptanceKey,
-    string FormType,
-    string? PrimaryDocumentFileName,
-    AmendmentKind AmendmentKind = AmendmentKind.None)
-{
-    public FilingRef ToFilingRef(string normalizedCik) =>
-        new(normalizedCik, PeriodOfReport, Filed, AccessionNumber, FormType);
-
-    public static SubmissionFiling FromFilingRef(FilingRef filing) =>
-        new(filing.AccessionNumber, filing.PeriodOfReport, filing.Filed, "", filing.FormType, null);
-}
-
-internal sealed record ParsedSubmissionsRoot(
-    string Cik,
-    string ManagerName,
-    ImmutableArray<SubmissionFiling> RecentFilings,
-    ImmutableArray<SubmissionsArchiveFile> ArchiveFiles);
-
-internal sealed record RawHoldingEntry(
-    string Cusip,
-    string Issuer,
-    string TitleOfClass,
-    string? PutCall,
-    string AmountType,
-    decimal Shares,
-    decimal ValueUsd,
-    int Sequence);
-
-internal sealed record AggregatedHolding(
-    string Cusip,
-    string PutCallKey,
-    string AmountType,
-    string Issuer,
-    string TitleOfClass,
-    string? PutCall,
-    decimal Shares,
-    decimal ValueUsd);
-
 internal static class SecParsers
 {
     public static readonly DateOnly ValueInThousandsCutoff = new(2023, 1, 3);

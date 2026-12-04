@@ -54,5 +54,3 @@ public sealed record SourcePreview(IReadOnlyList<string> Headers, IReadOnlyList<
         return [.. chosen.Order()];
     }
 }
-
-public sealed record PreviewTable(IReadOnlyList<string> Headers, IReadOnlyList<IReadOnlyList<string>> Rows);

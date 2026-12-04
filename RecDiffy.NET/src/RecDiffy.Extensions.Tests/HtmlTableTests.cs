@@ -4,10 +4,6 @@ using RecDiffy.Results;
 
 namespace RecDiffy.Extensions.Tests;
 
-public sealed record StatusLine(string Status, string Note);
-
-public sealed record Line(string Id, decimal Amount, string Note, DateOnly Day, DateTime At);
-
 public sealed class HtmlTableTests
 {
     private static int Count(string text, string needle) => text.Split(needle, StringSplitOptions.None).Length - 1;

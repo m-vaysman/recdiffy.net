@@ -173,10 +173,3 @@ internal sealed class RegexTextRule(string from, string to, FieldType type, Rege
         }
     }
 }
-
-internal enum TextCase
-{
-    AsWritten,
-    Upper,
-    Lower,
-}

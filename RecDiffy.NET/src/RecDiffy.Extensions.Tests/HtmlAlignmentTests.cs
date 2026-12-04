@@ -3,10 +3,6 @@ using System.Text.RegularExpressions;
 
 namespace RecDiffy.Extensions.Tests;
 
-public sealed record AlignRow(string Status, string Ref, int Qty, decimal Price, double Ratio, string Note);
-
-public sealed record Amounts(string Amount);
-
 public sealed class HtmlAlignmentTests
 {
     private static readonly Regex Th = new("<th(?: class=\"(?<class>[^\"]*)\")?>", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(5));

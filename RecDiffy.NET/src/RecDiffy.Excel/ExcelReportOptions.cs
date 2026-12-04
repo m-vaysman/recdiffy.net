@@ -42,9 +42,3 @@ public sealed record ExcelReportOptions
     /// <summary>The most cards BO3 and MO7 draw when <see cref="SelectedEntries"/> is null.</summary>
     public int MaxCards { get; init; } = 50;
 }
-
-/// <summary>What happened to one report: the file written, or why it was skipped.</summary>
-public sealed record ReportOutcome(ReportKind Kind, string FileName, string? Path, string? SkipReason)
-{
-    public bool Written => SkipReason is null;
-}

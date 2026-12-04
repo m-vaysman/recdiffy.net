@@ -2,18 +2,6 @@ using System.Globalization;
 
 namespace RecDiffy;
 
-internal enum SearchState
-{
-    None,
-    Unique,
-    Contest,
-    Incomplete,
-}
-
-internal sealed record ConservedClass(decimal[] Values, int[] Items);
-
-internal readonly record struct TargetSearch(SearchState State, int[] DrawnItems);
-
 // The walk mutates a count buffer and restores it. A 250,000-node budget has to stay a node budget.
 internal static class SubsetSearch
 {

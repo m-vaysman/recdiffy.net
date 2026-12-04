@@ -1,7 +1,5 @@
 namespace RecDiffy;
 
-public sealed record TabularOptions(int HeaderRowIndex = 0, string? RowKeyColumn = null);
-
 public sealed class SourceMap<T>
 {
     private readonly IReadOnlyList<Action<T, Dictionary<string, object?>>> _binders;

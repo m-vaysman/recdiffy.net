@@ -19,14 +19,3 @@ internal sealed record ReportContext(
 
     public IEnumerable<string> SortCurrencies(IEnumerable<string> currencies) => Ordering.SortCurrencies(currencies, Options.CurrencyOrder);
 }
-
-internal sealed record ReportBody(Sheet Sheet, ImmutableArray<DataTab> DataTabs);
-
-internal sealed record ReportDefinition(
-    ReportKind Kind,
-    ImmutableArray<ReportRole> Required,
-    Func<ReportContext, string?> Unavailable,
-    Func<ReportContext, ReportBody> Build)
-{
-    public ReportInfo Info => ReportCatalogue.Of(Kind);
-}

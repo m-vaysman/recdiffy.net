@@ -3,33 +3,6 @@ using RecDiffy.Rules;
 
 namespace RecDiffy.RulePacks.Trading;
 
-internal enum InputState
-{
-    Value,
-    Blank,
-    Unknown,
-}
-
-internal readonly record struct TextInput(InputState State, string? Text, EmptyReason Why)
-{
-    public static TextInput Blank { get; } = new(InputState.Blank, null, EmptyReason.NotEmpty);
-
-    public static TextInput Of(string text) => new(InputState.Value, text, EmptyReason.NotEmpty);
-
-    public static TextInput Unknown(EmptyReason why) => new(InputState.Unknown, null, why);
-}
-
-internal readonly record struct NumberInput(InputState State, decimal Number, EmptyReason Why, string? Refusal, string? RawText)
-{
-    public static NumberInput Blank { get; } = new(InputState.Blank, 0m, EmptyReason.NotEmpty, null, null);
-
-    public static NumberInput Of(decimal number) => new(InputState.Value, number, EmptyReason.NotEmpty, null, null);
-
-    public static NumberInput Unknown(EmptyReason why) => new(InputState.Unknown, 0m, why, null, null);
-
-    public static NumberInput Unreadable(string refusal, string? rawText) => new(InputState.Unknown, 0m, EmptyReason.Unreadable, refusal, rawText);
-}
-
 internal static class SourceInputs
 {
     public static ReadSource Reading(RuleSettings settings, string name, FieldSchema schema)

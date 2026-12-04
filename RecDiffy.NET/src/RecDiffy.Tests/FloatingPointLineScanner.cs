@@ -313,5 +313,3 @@ internal static class FloatingPointLineScanner
         }
     }
 }
-
-internal sealed record FloatingPointLine(int Number, string Text);

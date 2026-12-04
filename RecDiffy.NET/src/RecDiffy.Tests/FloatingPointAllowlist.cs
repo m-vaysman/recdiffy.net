@@ -135,15 +135,3 @@ internal static class FloatingPointAllowlist
         new("uses the floating-point opcode conv.r8"),
     ];
 }
-
-internal sealed record FloatingPointLineAllow(string RelativePath, string LineText, string Reason, int Count = 1);
-
-internal sealed record FloatingPointMemberAllow(string Key, string Reason);
-
-internal sealed record FloatingPointIlUse(string What, int Count = 1);
-
-internal sealed record FloatingPointIlAllow(string Method, string Reason, IReadOnlyList<FloatingPointIlUse> Uses);
-
-internal sealed record FloatingPointDoorCaller(string Method, string Reason);
-
-internal sealed record FloatingPointConversionDoor(string Method, string Reason, IReadOnlyList<FloatingPointDoorCaller> Callers);

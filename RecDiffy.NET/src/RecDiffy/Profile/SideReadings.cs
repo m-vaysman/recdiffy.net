@@ -4,14 +4,6 @@ using RecDiffy.Results;
 
 namespace RecDiffy;
 
-internal sealed record ResolvedReading(CultureInfo Culture, CultureOrigin Origin, bool StrictDateFormats)
-{
-    public SideReading Stamp() =>
-        new(Culture.Name, Culture.NumberFormat.NumberDecimalSeparator, Culture.NumberFormat.NumberGroupSeparator, Origin, StrictDateFormats);
-}
-
-internal sealed record ReadingOutcome(ImmutableDictionary<string, ResolvedReading> Sides, IReadOnlyList<ProfileError> Errors);
-
 // Each side resolves once, at compile: its own culture, else the run's, else the server's. Strictness resolves the same way and defaults to strict.
 internal static class SideReadings
 {

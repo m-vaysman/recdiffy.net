@@ -124,8 +124,3 @@ public class IntakeTests
         }
         """), RuleRegistry.CreateCore().Let(TradingRulePack.AddTo));
 }
-
-internal static class RegistryPipe
-{
-    public static RuleRegistry Let(this RuleRegistry registry, Func<RuleRegistry, RuleRegistry> add) => add(registry);
-}

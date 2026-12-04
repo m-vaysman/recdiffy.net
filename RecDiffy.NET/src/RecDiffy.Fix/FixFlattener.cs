@@ -4,36 +4,6 @@ using System.Globalization;
 
 namespace RecDiffy.Fix;
 
-/// <summary>Which messages to keep, by tag value. A message is kept when every Include tag holds one of its values and no Exclude tag holds one of its values.</summary>
-public sealed record FixFilter(
-    IReadOnlyDictionary<int, IReadOnlyList<string>>? Include = null,
-    IReadOnlyDictionary<int, IReadOnlyList<string>>? Exclude = null)
-{
-    public bool Keeps(FixMessage message)
-    {
-        ArgumentNullException.ThrowIfNull(message);
-        return (Include ?? FrozenDictionary<int, IReadOnlyList<string>>.Empty).All(rule => message.Get(rule.Key) is { } value && rule.Value.Contains(value, StringComparer.Ordinal))
-            && !(Exclude ?? FrozenDictionary<int, IReadOnlyList<string>>.Empty).Any(rule => message.Get(rule.Key) is { } value && rule.Value.Contains(value, StringComparer.Ordinal));
-    }
-}
-
-/// <summary>How messages become rows.</summary>
-/// <param name="Grain">The count tag of the repeating group whose entries become rows, such as 78 for accounts; null for one row per message.</param>
-/// <param name="Filter">Which messages to keep; null keeps every application message.</param>
-/// <param name="Keys">Composite columns: each name gets the values of its tags joined with '|', or null when any tag is missing. A row key can be one of them, such as Key = 70|79 for an account row.</param>
-/// <param name="Reference">A message's ID tag and the tag that refers to an earlier message, such as (70, 72). At a group grain, a message that refers to an earlier one but has no entries of its own stands for each entry of the earlier one.</param>
-public sealed record FixFlattenOptions(
-    int? Grain = null,
-    FixFilter? Filter = null,
-    IReadOnlyDictionary<string, IReadOnlyList<int>>? Keys = null,
-    (int Id, int Ref)? Reference = null);
-
-/// <summary>Flattened rows, and the messages that made none.</summary>
-public sealed record FixFlat(
-    IReadOnlyList<FrozenDictionary<string, string?>> Rows,
-    IReadOnlyList<FixSkipped> Skipped,
-    IReadOnlyList<FixRejected> Rejected);
-
 /// <summary>
 /// Turns accepted FIX messages into rows a profile reads. A row's columns are its tags, named by number ("55"), with nothing
 /// renamed or interpreted. A row holds its message's fields and, at a group grain, its entry's fields and its enclosing entries'.

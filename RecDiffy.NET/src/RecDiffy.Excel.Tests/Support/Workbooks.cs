@@ -3,16 +3,6 @@ using DocumentFormat.OpenXml.Validation;
 
 namespace RecDiffy.Excel.Tests.Support;
 
-/// <summary>Skips a test with a clear message when LibreOffice is not available.</summary>
-public sealed class LibreOfficeFactAttribute : FactAttribute
-{
-    public LibreOfficeFactAttribute()
-    {
-        if (LibreOffice.Available is false)
-            Skip = LibreOffice.Missing;
-    }
-}
-
 internal static class Workbooks
 {
     /// <summary>Open XML schema errors, as text; empty when the package is valid.</summary>

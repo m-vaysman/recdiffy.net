@@ -1,12 +1,5 @@
 namespace RecDiffy.Rules;
 
-internal enum Truth
-{
-    No,
-    Yes,
-    Unknown,
-}
-
 // Profile format version 2: a condition is true, false or unknown. WhenMatcher.Holds stays two-valued, for version 1.
 internal static class WhenTruth
 {

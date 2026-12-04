@@ -3,44 +3,6 @@ using RecDiffy.Results;
 
 namespace RecDiffy.Capacity;
 
-internal enum FanOutStyle
-{
-    Threads,
-    Tasks,
-    Parallel,
-}
-
-internal enum ProfileSharing
-{
-    Shared,
-    Separate,
-}
-
-internal sealed record ConcurrencyOutcome(
-    IReadOnlyList<ReportConcurrencyCase> Cases,
-    bool AllMatchBaseline,
-    string BaselineFingerprint);
-
-internal sealed record BatchResult(
-    double WallSeconds,
-    IReadOnlyList<double> LatencySeconds,
-    IReadOnlyList<string> Fingerprints,
-    long AllocatedBytes,
-    double GcPauseSeconds,
-    int Gen0,
-    int Gen1,
-    int Gen2,
-    double CpuSeconds,
-    long LockContentionCount,
-    long PeakHeapBytes,
-    long PeakWorkingSetBytes,
-    int PeakThreadPoolThreads,
-    int PeakPendingWorkItems,
-    int PeakThreads)
-{
-    public bool Matches(string baseline) => Fingerprints.All(fingerprint => string.Equals(fingerprint, baseline, StringComparison.Ordinal));
-}
-
 // #377 P3: N runs at once, in three fan-out styles, over one shared profile and over N separate profiles, with every
 // run's result compared field by field with a single-threaded baseline.
 internal static class ConcurrencySweep
