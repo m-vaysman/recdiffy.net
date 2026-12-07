@@ -36,10 +36,10 @@ internal static class FloatingPointAllowlist
         new("RecDiffy/Rules/CultureDecimalRule.cs", "double or float or Half => Reject(row, \"FloatValue\", rawText),", "decimal.parse matches floating types only to reject them; it never converts (#158)."),
         new("RecDiffy/Rules/FactorDecimalRule.cs", "double or float or Half => Reject(row, \"FloatValue\", rawText),", "decimal.scale matches floating types only to reject them, as decimal.parse does (#547)."),
 
-        new("RecDiffy/Rules/SourceNumber.cs", "double or float or Half => SourceNumberRead.Refused(\"FloatValue\"),", "SourceNumbers.Read, the one reader of a source number for decimal.parse, decimal.scale and quantity.absolute, matches floating types only to refuse them; it never converts."),
+        new("RecDiffy/Rules/SourceNumbers.cs", "double or float or Half => SourceNumberRead.Refused(\"FloatValue\"),", "SourceNumbers.Read, the one reader of a source number for decimal.parse, decimal.scale and quantity.absolute, matches floating types only to refuse them; it never converts."),
 
-        new("RecDiffy/Rules/NumberRead.cs", "double value when Rounding.TryFromDouble(value, out var number) => NumberRead.Of(number),", "Numbers.CanBeNumber is called only by the [Obsolete] ParseDecimalRule and AbsoluteQuantityRule, which no registered rule name reaches; no active rule may call it (#361 audit)."),
-        new("RecDiffy/Rules/NumberRead.cs", "float value when Rounding.TryFromDouble(value, out var number) => NumberRead.Of(number),", "Same as the double line: it widens a float to double for the [Obsolete] rules only, so 0.1f reads as 0.10000000149011612m (#361 audit)."),
+        new("RecDiffy/Rules/Numbers.cs", "double value when Rounding.TryFromDouble(value, out var number) => NumberRead.Of(number),", "Numbers.CanBeNumber is called only by the [Obsolete] ParseDecimalRule and AbsoluteQuantityRule, which no registered rule name reaches; no active rule may call it (#361 audit)."),
+        new("RecDiffy/Rules/Numbers.cs", "float value when Rounding.TryFromDouble(value, out var number) => NumberRead.Of(number),", "Same as the double line: it widens a float to double for the [Obsolete] rules only, so 0.1f reads as 0.10000000149011612m (#361 audit)."),
         new("RecDiffy/Rules/DecimalParsing.cs", "double value when Rounding.TryFromDouble(value, out var number) => Parsed.Of(number),", "DecimalParsing is [Obsolete] and called only by the [Obsolete] DecimalParseRule, which no registered rule name reaches (#361 audit)."),
         new("RecDiffy/Rules/DecimalParsing.cs", "float value when Rounding.TryFromDouble(value, out var number) => Parsed.Of(number),", "DecimalParsing is [Obsolete] and called only by the [Obsolete] DecimalParseRule, which no registered rule name reaches (#361 audit)."),
         new("RecDiffy/Schema/Rounding.cs", "public static bool TryFromDouble(double value, out decimal number)", FromDoubleKeptForObsoleteRules),
@@ -47,7 +47,7 @@ internal static class FloatingPointAllowlist
 
         new("RecDiffy.RulePacks.Trading/CultureQuantityRule.cs", "double or float or Half => Unread(row, earlier, \"FloatValue\", rawText),", "The [Obsolete] CultureQuantityRule (replaced by ScaledQuantityRule, #170) matches floating types only to leave them unread; it never converts."),
         new("RecDiffy.RulePacks.Trading/ScaledQuantityRule.cs", "double or float or Half => Unread(row, earlier, \"FloatValue\", rawText),", "quantity.absolute matches floating types only to leave them unread; it never converts."),
-        new("RecDiffy.RulePacks.Trading/CultureSideResolveRule.cs", "row.Raw.TryGetValue(column, out var raw) && raw is not (double or float or Half)", "side.resolve refuses to read a floating quantity so the sign is never derived from one."),
+        new("RecDiffy.RulePacks.Trading/CultureSideResolution.cs", "row.Raw.TryGetValue(column, out var raw) && raw is not (double or float or Half)", "side.resolve refuses to read a floating quantity so the sign is never derived from one."),
     ];
 
     // Fields, methods and constructors whose declared type holds double, float or Half, keyed by type, name and parameter types.

@@ -80,6 +80,6 @@ dotnet add package RecDiffy --prerelease
 | Rule names and the classes they build | [RuleRegistry.cs](../RecDiffy.NET/src/RecDiffy/RuleRegistry.cs), [TradingRulePack.cs](../RecDiffy.NET/src/RecDiffy.RulePacks.Trading/TradingRulePack.cs) |
 | Builders | [RecDiffy/Profile](../RecDiffy.NET/src/RecDiffy/Profile), [RecBuilder.cs](../RecDiffy.NET/src/RecDiffy/Typed/RecBuilder.cs) |
 | Push and snapshot | [RecDiffy/Push](../RecDiffy.NET/src/RecDiffy/Push) |
-| Result types | [IReconciliationResult.cs](../RecDiffy.NET/src/RecDiffy/Results/IReconciliationResult.cs), [ResultModel.cs](../RecDiffy.NET/src/RecDiffy/Results/ResultModel.cs) |
+| Result types | [IReconciliationResult.cs](../RecDiffy.NET/src/RecDiffy/Results/IReconciliationResult.cs), [ResultEntry.cs](../RecDiffy.NET/src/RecDiffy/Results/ResultEntry.cs), [RowResult.cs](../RecDiffy.NET/src/RecDiffy/Results/RowResult.cs), [RunSummary.cs](../RecDiffy.NET/src/RecDiffy/Results/RunSummary.cs) |
 | FIX | [RecDiffy.Fix](../RecDiffy.NET/src/RecDiffy.Fix) |
 | Runnable samples | [RecDiffy.Samples](../RecDiffy.NET/src/RecDiffy.Samples) |

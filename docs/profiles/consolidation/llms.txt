@@ -18,4 +18,4 @@
 
 ## Source
 
-- [Lifecycle.cs](https://raw.githubusercontent.com/m-vaysman/recdiffy.net/main/RecDiffy.NET/src/RecDiffy/Consolidation/Lifecycle.cs): the chain collapse
+- [Consolidation.cs](https://raw.githubusercontent.com/m-vaysman/recdiffy.net/main/RecDiffy.NET/src/RecDiffy/Consolidation/Consolidation.cs): the chain collapse
