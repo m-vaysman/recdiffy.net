@@ -19,7 +19,7 @@ public class Issue73OpenGateTests
 
     private static readonly string[] MayName =
     [
-        "RecDiffy/Model/Types.cs",
+        "RecDiffy/Model/EmptyReason.cs",
         "RecDiffy/Rules/EmptyReasonPrecedence.cs",
         "RecDiffy/Rules/RowContext.cs",
     ];

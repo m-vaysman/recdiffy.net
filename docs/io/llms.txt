@@ -16,7 +16,7 @@
 ## Source
 
 - [FileSources.cs](https://raw.githubusercontent.com/m-vaysman/recdiffy.net/main/RecDiffy.NET/src/RecDiffy.IO/FileSources.cs)
-- [FileOptions.cs](https://raw.githubusercontent.com/m-vaysman/recdiffy.net/main/RecDiffy.NET/src/RecDiffy.IO/FileOptions.cs): CsvOptions, CsvDelimiter, ExcelOptions, ExcelSheet and ExcelFormat
+- [CsvOptions.cs](https://raw.githubusercontent.com/m-vaysman/recdiffy.net/main/RecDiffy.NET/src/RecDiffy.IO/CsvOptions.cs), [CsvDelimiter.cs](https://raw.githubusercontent.com/m-vaysman/recdiffy.net/main/RecDiffy.NET/src/RecDiffy.IO/CsvDelimiter.cs), [ExcelOptions.cs](https://raw.githubusercontent.com/m-vaysman/recdiffy.net/main/RecDiffy.NET/src/RecDiffy.IO/ExcelOptions.cs), [ExcelSheet.cs](https://raw.githubusercontent.com/m-vaysman/recdiffy.net/main/RecDiffy.NET/src/RecDiffy.IO/ExcelSheet.cs) and [ExcelFormat.cs](https://raw.githubusercontent.com/m-vaysman/recdiffy.net/main/RecDiffy.NET/src/RecDiffy.IO/ExcelFormat.cs): the file options
 - [RecordSources.cs](https://raw.githubusercontent.com/m-vaysman/recdiffy.net/main/RecDiffy.NET/src/RecDiffy/Intake/RecordSource/RecordSources.cs): objects and data readers
 - [SourceMap.cs](https://raw.githubusercontent.com/m-vaysman/recdiffy.net/main/RecDiffy.NET/src/RecDiffy/Intake/RecordSource/SourceMap.cs): the Text, Decimal and Date binders
 

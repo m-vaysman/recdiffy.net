@@ -31,7 +31,7 @@
 
 - [Reconciler.cs](https://raw.githubusercontent.com/m-vaysman/recdiffy.net/main/RecDiffy.NET/src/RecDiffy/Reconciler.cs): Compile, Run and RunAsync
 - [IReconciliationResult.cs](https://raw.githubusercontent.com/m-vaysman/recdiffy.net/main/RecDiffy.NET/src/RecDiffy/Results/IReconciliationResult.cs): the result interface
-- [ResultModel.cs](https://raw.githubusercontent.com/m-vaysman/recdiffy.net/main/RecDiffy.NET/src/RecDiffy/Results/ResultModel.cs): entries, rows, diffs, explanations and the run summary
+- [ResultEntry.cs](https://raw.githubusercontent.com/m-vaysman/recdiffy.net/main/RecDiffy.NET/src/RecDiffy/Results/ResultEntry.cs), [RowResult.cs](https://raw.githubusercontent.com/m-vaysman/recdiffy.net/main/RecDiffy.NET/src/RecDiffy/Results/RowResult.cs), [Explanation.cs](https://raw.githubusercontent.com/m-vaysman/recdiffy.net/main/RecDiffy.NET/src/RecDiffy/Results/Explanation.cs), [RunSummary.cs](https://raw.githubusercontent.com/m-vaysman/recdiffy.net/main/RecDiffy.NET/src/RecDiffy/Results/RunSummary.cs): entries, rows, diffs, explanations and the run summary
 - [RecPush.cs](https://raw.githubusercontent.com/m-vaysman/recdiffy.net/main/RecDiffy.NET/src/RecDiffy/Push/RecPush.cs): Push and Snapshot
 
 ## Optional

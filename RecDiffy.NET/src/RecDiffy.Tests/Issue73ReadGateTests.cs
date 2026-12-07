@@ -35,10 +35,10 @@ public class Issue73ReadGateTests
     private static readonly string[] ObsoleteOnly =
     [
         "RecDiffy.RulePacks.Trading/CashToPerspectiveRule.cs",
-        "RecDiffy.RulePacks.Trading/CultureSideResolveRule.cs",
-        "RecDiffy.RulePacks.Trading/PartyRules.cs",
-        "RecDiffy.RulePacks.Trading/SideResolveRule.cs",
-        "RecDiffy.RulePacks.Trading/Treasury32ndsRule.cs",
+        "RecDiffy.RulePacks.Trading/CultureSideResolution.cs",
+        "RecDiffy.RulePacks.Trading/PartyLookup.cs",
+        "RecDiffy.RulePacks.Trading/SideResolution.cs",
+        "RecDiffy.RulePacks.Trading/Treasury32nds.cs",
     ];
 
     // A registered rule that reads an argument per row, field first and then column, in format version 2. Version 2 decides it at
@@ -126,12 +126,12 @@ public class Issue73ReadGateTests
     {
         var intake = Sources().Single(file => file.Relative is "RecDiffy/Intake/Intake.cs").Text;
         var evidence = Sources().Single(file => file.Relative is "RecDiffy/Diff/FieldDifferEvidence.cs").Text;
-        var reconciler = Sources().Single(file => file.Relative is "RecDiffy/Reconciler.cs").Text;
+        var pipeline = Sources().Single(file => file.Relative is "RecDiffy/RunPipeline.cs").Text;
 
         Assert.Contains("TypedWhenTruth.Of(rule.Typed, row)", intake, StringComparison.Ordinal);
         Assert.Contains("TypedWhenTruth.Applies(step.ApplicableTyped", evidence, StringComparison.Ordinal);
         Assert.Contains("TypedWhenTruth.Grants(step.ToleranceTyped", evidence, StringComparison.Ordinal);
-        Assert.Contains("TypedWhenTruth.Routes(typed, row.Context)", reconciler, StringComparison.Ordinal);
+        Assert.Contains("TypedWhenTruth.Routes(typed, row.Context)", pipeline, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <Compile Include="..\RecDiffy.ExcelAddIn.InstallerActions\OpenValues.cs" Link="Linked\OpenValues.cs" />
+    <Compile Include="..\RecDiffy.ExcelAddIn.InstallerActions\OpenChanges.cs" Link="Linked\OpenChanges.cs" />
     <Compile Include="..\RecDiffy.ExcelAddIn.InstallerActions\ExcelBitness.cs" Link="Linked\ExcelBitness.cs" />
   </ItemGroup>
 

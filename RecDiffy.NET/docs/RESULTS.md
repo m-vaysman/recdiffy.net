@@ -6,7 +6,7 @@
 
 The engine owns `IReconciliationResult` and `ISideBySideView`. A host reads them, and may implement them as a fake in a test. A later release may add members to either interface, so a host's own implementation may need the new members before it compiles against that release. Members are not removed or changed without a breaking-change note.
 
-The types are in [IReconciliationResult.cs](../src/RecDiffy/Results/IReconciliationResult.cs), [ResultModel.cs](../src/RecDiffy/Results/ResultModel.cs) and [Alignment.cs](../src/RecDiffy/Results/Alignment.cs). The result is assembled in [ResultBuilder.cs](../src/RecDiffy/Results/ResultBuilder.cs). For the profile settings that shape a result, see [PROFILES.md](PROFILES.md).
+The types are in [IReconciliationResult.cs](../src/RecDiffy/Results/IReconciliationResult.cs), [ResultEntry.cs](../src/RecDiffy/Results/ResultEntry.cs), [RowResult.cs](../src/RecDiffy/Results/RowResult.cs), [RunSummary.cs](../src/RecDiffy/Results/RunSummary.cs) and [Alignment.cs](../src/RecDiffy/Results/Alignment.cs). The result is assembled in [ResultBuilder.cs](../src/RecDiffy/Results/ResultBuilder.cs). For the profile settings that shape a result, see [PROFILES.md](PROFILES.md).
 
 Two rules to keep in mind:
 
@@ -207,7 +207,7 @@ When a profile declares lifecycle consolidation for a side, cancels and correcti
 - **The survivor's entry** has the `LifecycleCollapsed` composition flag.
 - **A broken chain** is quarantined, not suppressed. See `LifecycleConflict`, `LifecycleCycle`, `MissingLifecycleTarget` and `ChainMemberQuarantined` in [PROFILES.md](PROFILES.md#run-diagnostics).
 
-The behaviour is in [Lifecycle.cs](../src/RecDiffy/Consolidation/Lifecycle.cs) and tested in [LifecycleTests.cs](../src/RecDiffy.Tests/LifecycleTests.cs).
+The behaviour is in [Consolidation.cs](../src/RecDiffy/Consolidation/Consolidation.cs) and tested in [LifecycleTests.cs](../src/RecDiffy.Tests/LifecycleTests.cs).
 
 ## Provenance
 

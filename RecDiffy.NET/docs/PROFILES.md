@@ -310,7 +310,7 @@ Aggregators:
 - **Every role an aggregator names** must be in `requiredRoles` (`InvalidParameter`).
 - **An unknown aggregator name** is `InvalidParameter` when the profile is parsed.
 
-In code, use `PackageBuilder`. Tests: [PackageFieldRuleTests.cs](../src/RecDiffy.Tests/PackageFieldRuleTests.cs), [PackageRowKeyTests.cs](../src/RecDiffy.Tests/PackageRowKeyTests.cs), [AdversarialPackageNullTests.cs](../src/RecDiffy.Tests/AdversarialPackageNullTests.cs).
+In code, use `PackageBuilder`. Tests: [PackageFieldRuleTests.cs](../src/RecDiffy.Tests/PackageFieldRuleTests.cs), [PackageRoleRowKeyTests.cs](../src/RecDiffy.Tests/PackageRoleRowKeyTests.cs), [PackageRawColumnRowKeyTests.cs](../src/RecDiffy.Tests/PackageRawColumnRowKeyTests.cs), [PackageLegCopyRowKeyTests.cs](../src/RecDiffy.Tests/PackageLegCopyRowKeyTests.cs), [AdversarialPackageNullTests.cs](../src/RecDiffy.Tests/AdversarialPackageNullTests.cs).
 
 ## `paths`: routes, passes and comparison
 
@@ -570,7 +570,7 @@ When `date.parse` has a format with no year, compile stops at that error and rep
 
 `Reconciler.Compile` doesn't check for duplicate path or pass ids. Only the builder does.
 
-Tests: [ProfileCompileCheckTests.cs](../src/RecDiffy.Tests/ProfileCompileCheckTests.cs), [ProfileCompileGapTests.cs](../src/RecDiffy.Tests/ProfileCompileGapTests.cs), [ConditionOperandCompileTests.cs](../src/RecDiffy.Tests/ConditionOperandCompileTests.cs), [ProfileBuilderTests.cs](../src/RecDiffy.Tests/ProfileBuilderTests.cs), [FoundationTests.cs](../src/RecDiffy.Tests/FoundationTests.cs).
+Tests: [ProfileCompileCheckTests.cs](../src/RecDiffy.Tests/ProfileCompileCheckTests.cs), [ProfileCompileGapTests.cs](../src/RecDiffy.Tests/ProfileCompileGapTests.cs), [ConditionOperandCompileTests.cs](../src/RecDiffy.Tests/ConditionOperandCompileTests.cs), [ProfileBuilderTests.cs](../src/RecDiffy.Tests/ProfileBuilderTests.cs), [ProfileCompileTests.cs](../src/RecDiffy.Tests/ProfileCompileTests.cs).
 
 ## Run diagnostics
 
