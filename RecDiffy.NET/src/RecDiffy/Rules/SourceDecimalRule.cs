@@ -10,7 +10,15 @@ namespace RecDiffy.Rules;
 // once, whatever the format version.
 internal sealed class SourceDecimalRule(string ruleId, string from, decimal? factor, SourceNumberTarget target, NumberFormatInfo format) : INormalizationRule
 {
-    public static readonly IReadOnlyList<string> ScaleRequired = ["from", "to", "factor"];
+    // Spelled once. The required-argument list, the lookups, the rule id, and the error text all read these,
+    // so a rename cannot leave a stale literal behind.
+    private const string FROM = "from";
+    private const string TO = "to";
+    private const string FACTOR = "factor";
+    private const string DECIMAL_SCALE = "decimal.scale";
+    private const string INVALID_PARAMETER = "InvalidParameter";
+
+    public static readonly IReadOnlyList<string> ScaleRequired = [FROM, TO, FACTOR];
 
     private static readonly BigInteger MaxMantissa = (BigInteger.One << 96) - 1;
 
@@ -36,15 +44,15 @@ internal sealed class SourceDecimalRule(string ruleId, string from, decimal? fac
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(settings);
         ProfileError[] shapeErrors = [.. ScaleRequired.Where(name => call.Strings.ContainsKey(name) is false).Select(name =>
-            new ProfileError("InvalidParameter", $"decimal.scale {name} must be a string or number, not a list or an object."))];
+            new ProfileError(INVALID_PARAMETER, $"{DECIMAL_SCALE} {name} must be a string or number, not a list or an object."))];
         if (shapeErrors.Length > 0)
             throw new ProfileCompileException(shapeErrors);
 
-        var to = call.Strings["to"];
-        var factorText = call.Strings["factor"];
+        var to = call.Strings[TO];
+        var factorText = call.Strings[FACTOR];
         ProfileError[] errors = [.. TargetErrors(to, schema), .. FactorErrors(factorText)];
         return errors.Length == 0
-            ? Build("decimal.scale", call, ReadFactor(factorText) ?? 1m, schema, settings)
+            ? Build(DECIMAL_SCALE, call, ReadFactor(factorText) ?? 1m, schema, settings)
             : throw new ProfileCompileException(errors);
     }
 
@@ -52,10 +60,10 @@ internal sealed class SourceDecimalRule(string ruleId, string from, decimal? fac
 
     private static SourceDecimalRule Build(string ruleId, RuleCall call, decimal? factor, FieldSchema schema, RuleSettings settings)
     {
-        var to = call.Strings["to"];
+        var to = call.Strings[TO];
         return new SourceDecimalRule(
             ruleId,
-            call.Strings["from"],
+            call.Strings[FROM],
             factor,
             new SourceNumberTarget(ruleId, to, schema.Scale(to), settings.Midpoint, settings.RefuseBeyondScale),
             settings.Culture.NumberFormat);
@@ -102,12 +110,12 @@ internal sealed class SourceDecimalRule(string ruleId, string from, decimal? fac
 
     private static IEnumerable<ProfileError> TargetErrors(string to, FieldSchema schema) =>
         schema.TryGet(to, out var field) && field.Type is not FieldType.Decimal
-            ? [new ProfileError("InvalidParameter", $"decimal.scale writes '{to}', a {field.Type} field. It writes only Decimal fields.")]
+            ? [new ProfileError(INVALID_PARAMETER, $"{DECIMAL_SCALE} writes '{to}', a {field.Type} field. It writes only Decimal fields.")]
             : [];
 
     private static IEnumerable<ProfileError> FactorErrors(string text) =>
         ReadFactor(text) is null or 0m
-            ? [new ProfileError("InvalidParameter", $"decimal.scale factor \"{text}\" must be a nonzero invariant number such as \"1000\" or \"0.001\".")]
+            ? [new ProfileError(INVALID_PARAMETER, $"{DECIMAL_SCALE} factor \"{text}\" must be a nonzero invariant number such as \"1000\" or \"0.001\".")]
             : [];
 
     // Profile JSON is RecDiffy's own format, so the factor is read strictly invariant: a sign and a decimal point.
